@@ -37,6 +37,6 @@ private:
   std::uint64_t m_height{0};
   bool m_resizePending{false};
   std::string m_homePath{"/data/storage/el2/base/files"};
-  std::string m_dataPath{"/data/storage/el2/base/files/kodi"};
+  std::string m_dataPath{"/data/storage/el2/base/files/aloecodi"};
   std::string m_downloadDirectory;
 };

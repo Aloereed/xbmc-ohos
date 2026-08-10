@@ -1,6 +1,6 @@
-# Kodi for HarmonyOS
+# AloeCodi for HarmonyOS
 
-The HarmonyOS port initially uses the FFmpeg 6.1.2 build already validated by the VLC
+The AloeCodi HarmonyOS port initially uses the FFmpeg 6.1.2 build already validated by the VLC
 HarmonyOS port. Rebuilding FFmpeg is intentionally not part of the first bootstrap.
 
 ## Prepare the FFmpeg prefix
@@ -44,7 +44,7 @@ clang++ -std=c++17 -c .\cmake\tests\harmonyos_ffmpeg\ffmpeg6_api_probe.cpp `
   -o .\build\ffmpeg6_api_probe.obj
 ```
 
-The real Kodi configuration uses the same option. The HarmonyOS branch imports
+The real AloeCodi configuration uses the same option. The HarmonyOS branch imports
 `libavcodec`, `libavfilter`, `libavformat`, `libavutil`, `libswscale`, and `libswresample`
 as shared-library targets and verifies the libavcodec 60/libavutil 58 ABI family.
 
@@ -63,6 +63,36 @@ The script prepares the recursive FFmpeg dependency closure, runs `ohpm` and Hvi
 verifies that the resulting archive contains the native bridge, versioned FFmpeg SONAMEs,
 and `libc++_shared.so`. The artifact is written below `build/harmonyos/artifacts`.
 
-The initial artifact is deliberately unsigned. Signing material is application- and
-bundle-specific and must not be borrowed from another project or committed to this
-repository. A Kodi-specific debug signing configuration is the next packaging step.
+The initial bootstrap artifact is deliberately unsigned. For the full AloeCodi GUI
+package, use the Linux packaging script instead:
+
+```bash
+# Debug HAP (unsigned, sideload / local install)
+./tools/buildsteps/harmonyos/build-kodi-hap.sh debug
+
+# Release APP for App Gallery upload (signed)
+./tools/buildsteps/harmonyos/build-kodi-hap.sh release
+```
+
+Release signing expects AloeCodi-specific materials under `.agents/`:
+
+- `aloecodiRelease.p7b` (App Gallery provision profile for `com.aloereed.aloecodi`)
+- `通用发布证书 (1).cer` (distribution certificate)
+- `通用证书.p12` (keystore; alias `key`)
+- `密码.txt` (plaintext keystore password, used only as a human reference)
+
+Hvigor does not accept the plaintext keystore password directly. It decrypts the
+ciphertexts in `build-profile.json5` against a DevEco `material/` directory that
+must sit next to the `.p12`. The script reads the material path and the encrypted
+store/key passwords from `tools/buildsteps/harmonyos/signing-config.env`, which
+is gitignored. Copy `signing-config.env.example` to `signing-config.env`, set
+`HARMONYOS_SIGNING_MATERIAL` to your DevEco material directory (which must sit
+next to the `.p12`, identical to the one used when producing your ciphertexts)
+and fill in your `HARMONYOS_STORE_PASSWORD_CIPHER` / `HARMONYOS_KEY_PASSWORD_CIPHER`.
+Never commit `signing-config.env`; it contains your signing secrets.
+
+Artifacts are written under `build/harmonyos/artifacts/`:
+
+- `aloecodi-harmony-real-gui-debug-unsigned.hap`
+- `aloecodi-harmony-release-signed.hap`
+- `aloecodi-harmony-release.app` ← upload this to App Gallery

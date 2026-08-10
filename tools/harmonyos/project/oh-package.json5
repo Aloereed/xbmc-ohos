@@ -1,8 +1,8 @@
 {
   "modelVersion": "5.0.0",
-  "name": "kodi-harmonyos",
+  "name": "aloecodi-harmonyos",
   "version": "1.0.0",
-  "description": "Kodi HarmonyOS bootstrap",
+  "description": "AloeCodi HarmonyOS application",
   "dependencies": {},
   "devDependencies": {}
 }

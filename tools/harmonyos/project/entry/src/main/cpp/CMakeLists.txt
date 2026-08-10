@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.18)
-project(kodi_harmony_bootstrap LANGUAGES CXX)
+project(aloecodi_harmony_bootstrap LANGUAGES CXX)
 
 if(NOT DEFINED ENV{KODI_OHOS_PREBUILT_ROOT})
   message(FATAL_ERROR "KODI_OHOS_PREBUILT_ROOT is required")
@@ -14,11 +14,11 @@ if(NOT EXISTS "${FFMPEG_INCLUDE_DIR}/libavcodec/ohosavcodec.h" OR
   message(FATAL_ERROR "The staged HarmonyOS FFmpeg prefix is incomplete")
 endif()
 
-add_library(kodi_harmony_bootstrap SHARED napi_init.cpp EGLBootstrapRenderer.cpp)
-target_compile_features(kodi_harmony_bootstrap PRIVATE cxx_std_17)
-target_include_directories(kodi_harmony_bootstrap PRIVATE "${FFMPEG_INCLUDE_DIR}")
-target_link_options(kodi_harmony_bootstrap PRIVATE "-Wl,-rpath-link,${FFMPEG_LIBRARY_DIR}")
-target_link_libraries(kodi_harmony_bootstrap PRIVATE
+add_library(aloecodi_harmony_bootstrap SHARED napi_init.cpp EGLBootstrapRenderer.cpp)
+target_compile_features(aloecodi_harmony_bootstrap PRIVATE cxx_std_17)
+target_include_directories(aloecodi_harmony_bootstrap PRIVATE "${FFMPEG_INCLUDE_DIR}")
+target_link_options(aloecodi_harmony_bootstrap PRIVATE "-Wl,-rpath-link,${FFMPEG_LIBRARY_DIR}")
+target_link_libraries(aloecodi_harmony_bootstrap PRIVATE
   libace_napi.z.so
   libace_ndk.z.so
   libhilog_ndk.z.so

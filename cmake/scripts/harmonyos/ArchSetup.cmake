@@ -3,6 +3,8 @@ if(NOT CMAKE_TOOLCHAIN_FILE)
 endif()
 
 set(ARCH_DEFINES -DTARGET_POSIX -DTARGET_HARMONYOS)
+set(APP_NAME AloeCodi)
+set(APP_PACKAGE com.aloereed.aloecodi)
 set(SYSTEM_DEFINES -D__STDC_CONSTANT_MACROS -D_FILE_OFFSET_BITS=64
                    -D_LIBCPP_ENABLE_EXPERIMENTAL)
 set(CORE_MAIN_SOURCE ${CMAKE_SOURCE_DIR}/xbmc/platform/harmonyos/HarmonyApp.cpp)
@@ -57,5 +59,5 @@ if(OHOS_SDK_NATIVE)
       CACHE FILEPATH "" FORCE)
 endif()
 
-list(APPEND DEPLIBS ace_napi.z ace_ndk.z hilog_ndk.z native_drawing native_window ohaudio
+list(APPEND DEPLIBS ace_napi.z ace_ndk.z hilog_ndk.z native_drawing native_window ohaudio ohavsession
                     "${KODI_OHOS_PREBUILT_ROOT}/lib/libuuid.a")

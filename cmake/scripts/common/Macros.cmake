@@ -727,9 +727,13 @@ macro(core_find_versions)
   if(NOT ${APP_VERSION_CODE} MATCHES "^[0-9]+\\.[0-9][0-9]?\\.[0-9][0-9]?[0-9]?$")
     message(FATAL_ERROR "VERSION_CODE was set to ${APP_VERSION_CODE} in version.txt, but it has to match '^\\d+\\.\\d{1,2}\\.\\d{1,3}$'")
   endif()
-  set(APP_NAME ${APP_APP_NAME}) # inconsistency but APP_APP_NAME looks weird
-  string(TOLOWER ${APP_APP_NAME} APP_NAME_LC)
-  string(TOUPPER ${APP_APP_NAME} APP_NAME_UC)
+  # Allow platform ports and downstream distributions to override the public
+  # application identity without forking version.txt or changing Kodi's ABI.
+  if(NOT APP_NAME)
+    set(APP_NAME ${APP_APP_NAME}) # inconsistency but APP_APP_NAME looks weird
+  endif()
+  string(TOLOWER ${APP_NAME} APP_NAME_LC)
+  string(TOUPPER ${APP_NAME} APP_NAME_UC)
   set(COMPANY_NAME ${APP_COMPANY_NAME})
   set(ABOUT_WEBSITE ${APP_ABOUT_WEBSITE})
   set(DEV_NAME ${APP_DEV_NAME})

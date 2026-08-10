@@ -1,9 +1,9 @@
 {
   "name": "entry",
   "version": "1.0.0",
-  "description": "Kodi HarmonyOS entry module",
+  "description": "AloeCodi HarmonyOS entry module",
   "dependencies": {},
   "devDependencies": {
-    "@types/libkodi.so": "file:./src/main/cpp/types/libkodi"
+    "@types/libaloecodi.so": "file:./src/main/cpp/types/libaloecodi"
   }
 }

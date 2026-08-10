@@ -1,4 +1,6 @@
-set(SOURCES HarmonyRuntime.cpp
+set(SOURCES HarmonyAVSession.cpp
+            HarmonyFileAssociation.cpp
+            HarmonyRuntime.cpp
             HarmonyStorageProvider.cpp
             PlatformHarmonyOS.cpp
             ../linux/CPUInfoLinux.cpp
@@ -6,7 +8,9 @@ set(SOURCES HarmonyRuntime.cpp
             ../linux/MemUtils.cpp
             ../linux/SysfsPath.cpp)
 
-set(HEADERS HarmonyRuntime.h
+set(HEADERS HarmonyAVSession.h
+            HarmonyFileAssociation.h
+            HarmonyRuntime.h
             HarmonyStorageProvider.h
             PlatformHarmonyOS.h)
 

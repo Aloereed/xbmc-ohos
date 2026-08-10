@@ -1,5 +1,10 @@
 # global patterns
 testMain
+.agents
+.hvigor
+
+# HarmonyOS release signing config (contains secrets; commit only the .example)
+tools/buildsteps/harmonyos/signing-config.env
 
 # commonly used editors
 # vim

@@ -1,7 +1,12 @@
 {
   "string": [
-    { "name": "module_desc", "value": "Kodi media center for HarmonyOS" },
-    { "name": "EntryAbility_desc", "value": "Kodi" },
-    { "name": "EntryAbility_label", "value": "Kodi" }
+    { "name": "module_desc", "value": "AloeCodi media center for HarmonyOS" },
+    { "name": "EntryAbility_desc", "value": "AloeCodi" },
+    { "name": "EntryAbility_label", "value": "AloeCodi" },
+    { "name": "reason_keep_background_running", "value": "用于在后台继续播放音频。" },
+    { "name": "privacy_title", "value": "欢迎使用 AloeCodi" },
+    { "name": "privacy_intro", "value": "使用本应用前，请阅读并同意隐私政策。若不同意，应用将退出。" },
+    { "name": "privacy_accept", "value": "同意并继续" },
+    { "name": "privacy_decline", "value": "不同意" }
   ]
 }

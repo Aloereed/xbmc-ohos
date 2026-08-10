@@ -3,6 +3,7 @@
  */
 
 #include "HarmonyRuntime.h"
+#include "HarmonyFileAssociation.h"
 #include "ServiceBroker.h"
 #include "application/AppEnvironment.h"
 #include "application/AppInboundProtocol.h"
@@ -34,7 +35,7 @@ namespace
 {
 std::atomic_bool g_kodiStarted{false};
 constexpr std::size_t TAR_BLOCK_SIZE = 512;
-constexpr const char* RUNTIME_MARKER = ".kodi-runtime-api23-v3-cjk";
+constexpr const char* RUNTIME_MARKER = ".aloecodi-runtime-api23-v2";
 
 std::string GetStringArgument(napi_env env, napi_value value)
 {
@@ -419,7 +420,7 @@ uint16_t TranslateUnicode(XBMCKey key, XBMCMod modifiers)
 
 void RunKodi()
 {
-  char executable[] = "kodi";
+  char executable[] = "aloecodi";
   char* argv[] = {executable, nullptr};
   CAppParamParser parser;
   parser.Parse(argv, 1);
@@ -633,8 +634,8 @@ napi_value Configure(napi_env env, napi_callback_info info)
                     !filesPath.empty();
   if (configured)
   {
-    const std::string runtimePath = filesPath + "/kodi-runtime";
-    const std::string dataPath = filesPath + "/kodi-data";
+    const std::string runtimePath = filesPath + "/aloecodi-runtime";
+    const std::string dataPath = filesPath + "/aloecodi-data";
     configured = ExtractRuntime(archiveFd, archiveOffset, archiveLength, runtimePath) &&
                  EnsureDirectory(dataPath) && EnsureDirectory(dataPath + "/temp");
     if (configured)
@@ -656,7 +657,7 @@ napi_value Configure(napi_env env, napi_callback_info info)
 napi_value NativeVersion(napi_env env, napi_callback_info info)
 {
   napi_value result = nullptr;
-  napi_create_string_utf8(env, "Kodi HarmonyOS native core", NAPI_AUTO_LENGTH, &result);
+  napi_create_string_utf8(env, "AloeCodi HarmonyOS native core", NAPI_AUTO_LENGTH, &result);
   return result;
 }
 
@@ -675,12 +676,26 @@ napi_value SetDownloadDirectory(napi_env env, napi_callback_info info)
   return result;
 }
 
+napi_value OpenUri(napi_env env, napi_callback_info info)
+{
+  std::size_t argc = 1;
+  napi_value argv[1] = {nullptr};
+  napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
+  const std::string uri = argc == 1 ? GetStringArgument(env, argv[0]) : std::string{};
+  const bool accepted = !uri.empty() && CHarmonyFileAssociation::Queue(uri);
+
+  napi_value result = nullptr;
+  napi_get_boolean(env, accepted, &result);
+  return result;
+}
+
 napi_value Init(napi_env env, napi_value exports)
 {
   const napi_property_descriptor properties[] = {
       {"configure", nullptr, Configure, nullptr, nullptr, nullptr, napi_default, nullptr},
       {"mouseWheel", nullptr, MouseWheel, nullptr, nullptr, nullptr, napi_default, nullptr},
       {"nativeVersion", nullptr, NativeVersion, nullptr, nullptr, nullptr, napi_default, nullptr},
+      {"openUri", nullptr, OpenUri, nullptr, nullptr, nullptr, napi_default, nullptr},
       {"setDownloadDirectory", nullptr, SetDownloadDirectory, nullptr, nullptr, nullptr, napi_default,
        nullptr},
   };
@@ -713,17 +728,17 @@ napi_value Init(napi_env env, napi_value exports)
 }
 } // namespace
 
-static napi_module kodiModule = {
+static napi_module aloecodiModule = {
     .nm_version = 1,
     .nm_flags = 0,
     .nm_filename = nullptr,
     .nm_register_func = Init,
-    .nm_modname = "kodi",
+    .nm_modname = "aloecodi",
     .nm_priv = nullptr,
     .reserved = {nullptr},
 };
 
-extern "C" __attribute__((constructor)) void RegisterKodiHarmonyOS()
+extern "C" __attribute__((constructor)) void RegisterAloeCodiHarmonyOS()
 {
-  napi_module_register(&kodiModule);
+  napi_module_register(&aloecodiModule);
 }

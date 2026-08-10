@@ -13,7 +13,7 @@ Set-StrictMode -Version Latest
 $repositoryRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
 $templateRoot = Join-Path $repositoryRoot 'tools\harmonyos\project'
 $buildRoot = Join-Path $repositoryRoot 'build\harmonyos'
-$packageRoot = Join-Path $buildRoot 'project'
+$packageRoot = Join-Path $buildRoot 'project-aloecodi-bootstrap'
 $prebuiltRoot = Join-Path $buildRoot 'prebuilt\FFmpeg\arm64-v8a'
 $artifactRoot = Join-Path $buildRoot 'artifacts'
 $hvigor = Join-Path $DevEcoRoot 'tools\hvigor\bin\hvigorw.bat'
@@ -40,10 +40,11 @@ if ($LASTEXITCODE -ne 0) {
 $appMedia = Join-Path $packageRoot 'AppScope\resources\base\media'
 $entryMedia = Join-Path $packageRoot 'entry\src\main\resources\base\media'
 New-Item -ItemType Directory -Force -Path $appMedia, $entryMedia | Out-Null
-$icon = Join-Path $repositoryRoot 'media\icon256x256.png'
+$icon = Join-Path $repositoryRoot 'tools\harmonyos\assets\aloecodi-app-icon.png'
+$brandLogo = Join-Path $repositoryRoot 'tools\harmonyos\assets\aloecodi-brand-logo.png'
 Copy-Item -LiteralPath $icon -Destination (Join-Path $appMedia 'app_icon.png') -Force
 Copy-Item -LiteralPath $icon -Destination (Join-Path $entryMedia 'app_icon.png') -Force
-Copy-Item -LiteralPath $icon -Destination (Join-Path $entryMedia 'startIcon.png') -Force
+Copy-Item -LiteralPath $brandLogo -Destination (Join-Path $entryMedia 'startIcon.png') -Force
 
 $hapLibraryDirectory = Join-Path $packageRoot 'entry\libs\arm64-v8a'
 New-Item -ItemType Directory -Force -Path $hapLibraryDirectory | Out-Null
@@ -81,7 +82,7 @@ if (-not $hap) {
   throw 'Hvigor completed without producing a HAP.'
 }
 
-$artifactName = "kodi-harmony-bootstrap-$BuildMode-unsigned.hap"
+$artifactName = "aloecodi-harmony-bootstrap-$BuildMode-unsigned.hap"
 $artifact = Join-Path $artifactRoot $artifactName
 Copy-Item -LiteralPath $hap.FullName -Destination $artifact -Force
 
@@ -91,7 +92,7 @@ try {
   $entries = @($archive.Entries.FullName)
   $requiredEntries = @(
     'module.json',
-    'libs/arm64-v8a/libkodi_harmony_bootstrap.so',
+    'libs/arm64-v8a/libaloecodi_harmony_bootstrap.so',
     'libs/arm64-v8a/libavcodec.so.60',
     'libs/arm64-v8a/libavutil.so.58',
     'libs/arm64-v8a/libc++_shared.so'

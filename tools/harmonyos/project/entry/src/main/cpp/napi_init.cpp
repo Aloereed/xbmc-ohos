@@ -51,7 +51,7 @@ napi_value NativeVersion(napi_env env, napi_callback_info info)
   char status[160];
   const unsigned int codecVersion = avcodec_version();
   std::snprintf(status, sizeof(status),
-                "Kodi native bridge ready | FFmpeg %s | libavcodec %u.%u.%u | OHOSAVCodec enabled",
+                "AloeCodi native bridge ready | FFmpeg %s | libavcodec %u.%u.%u | OHOSAVCodec enabled",
                 av_version_info(), codecVersion >> 16, (codecVersion >> 8) & 0xff,
                 codecVersion & 0xff);
 
@@ -89,17 +89,17 @@ napi_value Init(napi_env env, napi_value exports)
 }
 } // namespace
 
-static napi_module kodiModule = {
+static napi_module aloecodiModule = {
     .nm_version = 1,
     .nm_flags = 0,
     .nm_filename = nullptr,
     .nm_register_func = Init,
-    .nm_modname = "kodi_harmony_bootstrap",
+    .nm_modname = "aloecodi_harmony_bootstrap",
     .nm_priv = nullptr,
     .reserved = {nullptr},
 };
 
-extern "C" __attribute__((constructor)) void RegisterKodiHarmonyBootstrap()
+extern "C" __attribute__((constructor)) void RegisterAloeCodiHarmonyBootstrap()
 {
-  napi_module_register(&kodiModule);
+  napi_module_register(&aloecodiModule);
 }
