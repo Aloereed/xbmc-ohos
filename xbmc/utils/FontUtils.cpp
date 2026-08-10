@@ -18,6 +18,10 @@
 #include "utils/CharsetConverter.h"
 #include "utils/log.h"
 
+#ifdef TARGET_HARMONYOS
+#include <native_drawing/drawing_text_typography.h>
+#endif
+
 #include <ft2build.h>
 
 #include FT_FREETYPE_H
@@ -260,6 +264,15 @@ void ClearTemporaryFonts()
 
 std::string FONTPATH::GetSystemFontPath(const std::string& filename)
 {
+#ifdef TARGET_HARMONYOS
+  if (StringUtils::EqualsNoCase(filename, FONT_DEFAULT_FILENAME))
+  {
+    const std::string systemFallback = GetSystemFallbackFontPath();
+    if (!systemFallback.empty())
+      return systemFallback;
+  }
+#endif
+
   std::string fontPath =
       URIUtils::AddFileToFolder(CSpecialProtocol::TranslatePath(FONTPATH::SYSTEM), filename);
   if (XFILE::CFile::Exists(fontPath))
@@ -269,6 +282,82 @@ std::string FONTPATH::GetSystemFontPath(const std::string& filename)
 
   CLog::LogF(LOGERROR, "Could not find application system font {}", filename);
   return "";
+}
+
+std::string FONTPATH::GetSystemFallbackFontPath()
+{
+#ifdef TARGET_HARMONYOS
+  static const std::string fontPath = [] {
+    OH_Drawing_FontParser* parser = OH_Drawing_CreateFontParser();
+    if (parser)
+    {
+      const char* preferredNames[] = {"HarmonyOS Sans SC", "鸿蒙黑体", "Noto Sans CJK SC",
+                                      "NotoSansCJK-Regular"};
+      for (const char* name : preferredNames)
+      {
+        OH_Drawing_FontDescriptor* descriptor =
+            OH_Drawing_FontParserGetFontByName(parser, name);
+        if (!descriptor)
+          continue;
+
+        const std::string path = descriptor->path ? descriptor->path : "";
+        OH_Drawing_DestroyFontDescriptor(descriptor);
+        if (!path.empty() && XFILE::CFile::Exists(path))
+        {
+          OH_Drawing_DestroyFontParser(parser);
+          CLog::Log(LOGINFO, "HarmonyOS CJK system font: {}", path);
+          return path;
+        }
+      }
+
+      size_t fontCount = 0;
+      char** fontNames = OH_Drawing_FontParserGetSystemFontList(parser, &fontCount);
+      for (size_t i = 0; fontNames && i < fontCount; ++i)
+      {
+        const std::string name = fontNames[i] ? fontNames[i] : "";
+        std::string lowerName = name;
+        StringUtils::ToLower(lowerName);
+        if (lowerName.find("harmonyos sans sc") == std::string::npos &&
+            lowerName.find("noto sans cjk sc") == std::string::npos &&
+            name.find("鸿蒙黑体") == std::string::npos)
+          continue;
+
+        OH_Drawing_FontDescriptor* descriptor =
+            OH_Drawing_FontParserGetFontByName(parser, name.c_str());
+        if (!descriptor)
+          continue;
+        const std::string path = descriptor->path ? descriptor->path : "";
+        OH_Drawing_DestroyFontDescriptor(descriptor);
+        if (!path.empty() && XFILE::CFile::Exists(path))
+        {
+          OH_Drawing_DestroySystemFontList(fontNames, fontCount);
+          OH_Drawing_DestroyFontParser(parser);
+          CLog::Log(LOGINFO, "HarmonyOS CJK system font: {}", path);
+          return path;
+        }
+      }
+      if (fontNames)
+        OH_Drawing_DestroySystemFontList(fontNames, fontCount);
+      OH_Drawing_DestroyFontParser(parser);
+    }
+
+    const char* knownPaths[] = {"/system/fonts/HarmonyOS_Sans_SC.ttf",
+                                "/system/fonts/NotoSansCJK-Regular.ttc"};
+    for (const char* path : knownPaths)
+    {
+      if (XFILE::CFile::Exists(path))
+      {
+        CLog::Log(LOGINFO, "HarmonyOS CJK system font: {}", path);
+        return std::string(path);
+      }
+    }
+    CLog::Log(LOGWARNING, "HarmonyOS CJK system font was not found; using Kodi bundled font");
+    return std::string{};
+  }();
+  return fontPath;
+#else
+  return {};
+#endif
 }
 
 } // namespace KODI::UTILS::FONT

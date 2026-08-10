@@ -154,6 +154,11 @@ if(CORE_SYSTEM_NAME STREQUAL android)
   list(APPEND HEADERS Sinks/AESinkAUDIOTRACK.h)
 endif()
 
+if(CORE_SYSTEM_NAME STREQUAL harmonyos)
+  list(APPEND SOURCES Sinks/AESinkOHAudio.cpp)
+  list(APPEND HEADERS Sinks/AESinkOHAudio.h)
+endif()
+
 if(CORE_SYSTEM_NAME STREQUAL freebsd)
   list(APPEND SOURCES Sinks/AESinkOSS.cpp)
   list(APPEND HEADERS Sinks/AESinkOSS.h)

@@ -36,6 +36,9 @@ esac
 
 # host detection and setup - this is the target arch
 case $host in
+  aarch64*-*-linux-musl*)
+     AC_SUBST(ARCH_DEFINES, "-DTARGET_POSIX -DTARGET_HARMONYOS")
+     ;;
   i*86*-linux-gnu*|i*86*-*-linux-uclibc*)
      AC_SUBST(ARCH_DEFINES, "-DTARGET_POSIX -DTARGET_LINUX")
      ;;

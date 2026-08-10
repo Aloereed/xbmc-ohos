@@ -36,6 +36,12 @@ constexpr const char* TEMP = "special://temp/fonts/";
  *  \return The path for the font or an empty string if the path does not exist
  */
 std::string GetSystemFontPath(const std::string& filename);
+
+/*!
+ *  \brief Return the preferred operating-system font for broad Unicode coverage.
+ *  \return A directly readable font path, or an empty string when unavailable.
+ */
+std::string GetSystemFallbackFontPath();
 }; // namespace FONTPATH
 
 /*!

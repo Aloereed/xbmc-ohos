@@ -15,7 +15,7 @@
 #elif defined(TARGET_DARWIN) || defined(TARGET_FREEBSD)
 #include <sys/param.h>
 #include <sys/mount.h>
-#elif defined(TARGET_ANDROID)
+#elif defined(TARGET_ANDROID) || defined(TARGET_HARMONYOS)
 #include <sys/statfs.h>
 #endif
 

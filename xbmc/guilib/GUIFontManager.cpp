@@ -188,6 +188,17 @@ CGUIFont* GUIFontManager::LoadTTF(const std::string& strFontName,
     }
   }
 
+#ifdef TARGET_HARMONYOS
+  if (StringUtils::EqualsNoCase(file, "arial.ttf") ||
+      StringUtils::EqualsNoCase(file, "NotoSans-Regular.ttf"))
+  {
+    const std::string systemFallback =
+        KODI::UTILS::FONT::FONTPATH::GetSystemFallbackFontPath();
+    if (!systemFallback.empty())
+      strPath = systemFallback;
+  }
+#endif
+
   // check if we already have this font file loaded (font object could differ only by color or style)
   const std::string fontIdent =
       StringUtils::Format("{}_{:f}_{:f}{}", strFilename, newSize, aspect, border ? "_border" : "");

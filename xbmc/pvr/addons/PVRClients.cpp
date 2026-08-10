@@ -1015,9 +1015,10 @@ PVR_ERROR CPVRClients::ForClients(const char* strFunctionName,
     std::unique_lock lock(m_critSection);
     for (const auto& [clientId, client] : m_clientMap)
     {
+      // Clang 15 in the OpenHarmony SDK cannot capture a structured binding.
+      const int id{clientId};
       if (client->ReadyToUse() && !client->IgnoreClient() &&
-          std::ranges::any_of(clients,
-                              [clientId](const auto& c) { return c->GetID() == clientId; }))
+          std::ranges::any_of(clients, [id](const auto& c) { return c->GetID() == id; }))
       {
         // Allow ready to use clients that shall be called
         continue;

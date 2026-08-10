@@ -387,8 +387,10 @@ void CAddonRepos::GetLatestAddonVersionsFromAllRepos(
     // content of official repos is stored in m_latestVersionsByRepo too
     // so we need to filter them out
 
-    if (std::ranges::none_of(s_officialRepoInfos, [&repoId](const ADDON::RepoInfo& officialRepo)
-                             { return repoId == officialRepo.m_repoId; }))
+    const auto repositoryId{repoId};
+    if (std::ranges::none_of(s_officialRepoInfos,
+                             [&repositoryId](const ADDON::RepoInfo& officialRepo)
+                             { return repositoryId == officialRepo.m_repoId; }))
     {
       for (const auto& [latestAddonId, latestAddon] : addons)
       {

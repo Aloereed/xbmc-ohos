@@ -1,0 +1,33 @@
+/*
+ *  Copyright (C) 2005-2026 Team Kodi
+ *  SPDX-License-Identifier: GPL-2.0-or-later
+ *  See LICENSES/README.md for more information.
+ */
+
+#pragma once
+
+#include_next <string>
+
+#ifdef TARGET_HARMONYOS
+
+#include <compare>
+
+// OpenHarmony's libc++ omits the C++20 basic_string three-way comparison.
+// Supplying it here also lets compiler-generated comparisons for Kodi value
+// types retain their intended lexicographical ordering.
+namespace std
+{
+template<typename CharT, typename Traits, typename Allocator>
+constexpr strong_ordering operator<=>(const basic_string<CharT, Traits, Allocator>& left,
+                                      const basic_string<CharT, Traits, Allocator>& right) noexcept
+{
+  const int result{left.compare(right)};
+  if (result < 0)
+    return strong_ordering::less;
+  if (result > 0)
+    return strong_ordering::greater;
+  return strong_ordering::equal;
+}
+} // namespace std
+
+#endif

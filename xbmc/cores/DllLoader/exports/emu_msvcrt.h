@@ -17,7 +17,8 @@
 #define _onexit_t void*
 #endif
 
-#if defined(TARGET_DARWIN) || defined(TARGET_FREEBSD) || defined(TARGET_ANDROID)
+#if defined(TARGET_DARWIN) || defined(TARGET_FREEBSD) || defined(TARGET_ANDROID) || \
+    defined(TARGET_HARMONYOS)
 typedef off_t __off_t;
 typedef int64_t off64_t;
 typedef off64_t __off64_t;
@@ -164,4 +165,3 @@ extern "C"
 
   extern char **dll__environ;
 }
-

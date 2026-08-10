@@ -1,0 +1,6 @@
+{
+  "name": "@types/libkodi.so",
+  "types": "./index.d.ts",
+  "version": "1.0.0",
+  "description": "Kodi HarmonyOS native core API"
+}

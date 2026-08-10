@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<settings version="1">
+  <section id="interface">
+    <category id="skin">
+      <group id="1">
+        <setting id="lookandfeel.font">
+          <default>Arial</default>
+        </setting>
+      </group>
+    </category>
+    <category id="regional">
+      <group id="1">
+        <setting id="locale.language">
+          <default>resource.language.zh_cn</default>
+        </setting>
+        <setting id="locale.keyboardlayouts">
+          <default>Chinese BasePY</default>
+        </setting>
+        <setting id="locale.activekeyboardlayout">
+          <default>Chinese BasePY</default>
+        </setting>
+      </group>
+      <group id="2">
+        <setting id="locale.country">
+          <default>Beijing (24h)</default>
+        </setting>
+      </group>
+    </category>
+  </section>
+</settings>

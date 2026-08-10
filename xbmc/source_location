@@ -1,0 +1,50 @@
+/*
+ *  Copyright (C) 2005-2026 Team Kodi
+ *  SPDX-License-Identifier: GPL-2.0-or-later
+ *  See LICENSES/README.md for more information.
+ */
+
+#pragma once
+
+#ifdef TARGET_HARMONYOS
+
+#include <cstdint>
+
+// The libc++ shipped with the currently supported OpenHarmony SDK predates
+// std::source_location. Clang already provides the call-site builtins, so keep
+// the compatibility shim here until the SDK supplies the C++20 header.
+namespace std
+{
+class source_location
+{
+public:
+  static constexpr source_location current(
+      const char* file = __builtin_FILE(),
+      const char* function = __builtin_FUNCTION(),
+      uint_least32_t line = __builtin_LINE()) noexcept
+  {
+    return source_location(file, function, line);
+  }
+
+  constexpr const char* file_name() const noexcept { return m_file; }
+  constexpr const char* function_name() const noexcept { return m_function; }
+  constexpr uint_least32_t line() const noexcept { return m_line; }
+  constexpr uint_least32_t column() const noexcept { return 0; }
+
+private:
+  constexpr source_location(const char* file, const char* function, uint_least32_t line) noexcept
+    : m_file(file), m_function(function), m_line(line)
+  {
+  }
+
+  const char* m_file{""};
+  const char* m_function{""};
+  uint_least32_t m_line{0};
+};
+} // namespace std
+
+#else
+
+#include_next <source_location>
+
+#endif

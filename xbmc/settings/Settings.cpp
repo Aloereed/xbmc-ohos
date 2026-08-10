@@ -269,6 +269,10 @@ bool CSettings::InitializeDefinitions()
   if (CFile::Exists(SETTINGS_XML_FOLDER "webos.xml") &&
       !Initialize(SETTINGS_XML_FOLDER "webos.xml"))
     CLog::Log(LOGFATAL, "Unable to load webOS-specific settings definitions");
+#elif defined(TARGET_HARMONYOS)
+  if (CFile::Exists(SETTINGS_XML_FOLDER "harmonyos.xml") &&
+      !Initialize(SETTINGS_XML_FOLDER "harmonyos.xml"))
+    CLog::Log(LOGFATAL, "Unable to load HarmonyOS-specific settings definitions");
 #elif defined(TARGET_LINUX)
   if (CFile::Exists(SETTINGS_XML_FOLDER "linux.xml") && !Initialize(SETTINGS_XML_FOLDER "linux.xml"))
     CLog::Log(LOGFATAL, "Unable to load linux-specific settings definitions");

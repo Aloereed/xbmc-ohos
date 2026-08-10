@@ -1,7 +1,12 @@
 function(core_link_library lib wraplib)
+  if(CORE_SYSTEM_NAME STREQUAL harmonyos)
+    set(wrapper_object wrapper.c.obj)
+  else()
+    set(wrapper_object wrapper.c.o)
+  endif()
   set(export -Wl,--unresolved-symbols=ignore-all
              `cat ${CMAKE_BINARY_DIR}/${CORE_BUILD_DIR}/cores/dll-loader/exports/wrapper.def`
-             ${CMAKE_BINARY_DIR}/${CORE_BUILD_DIR}/cores/dll-loader/exports/CMakeFiles/wrapper.dir/wrapper.c.o)
+             ${CMAKE_BINARY_DIR}/${CORE_BUILD_DIR}/cores/dll-loader/exports/CMakeFiles/wrapper.dir/${wrapper_object})
   set(check_arg "")
   if(TARGET ${lib})
     set(target ${lib})

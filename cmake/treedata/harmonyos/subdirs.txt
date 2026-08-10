@@ -1,0 +1,12 @@
+xbmc/cores/RetroPlayer/shaders/gles         cores/RetroPlayer/shaders/gles
+xbmc/input/touch                            input/touch
+xbmc/input/touch/generic                    input/touch/generic
+xbmc/platform/common/speech                 platform/common/speech
+xbmc/platform/harmonyos                     platform/harmonyos
+xbmc/platform/linux/network                 platform/linux/network
+xbmc/platform/posix                         platform/posix
+xbmc/platform/posix/network                 platform/posix/network
+xbmc/platform/posix/filesystem              platform/posix/filesystem
+xbmc/platform/posix/threads                 platform/posix/threads
+xbmc/platform/posix/utils                   platform/posix/utils
+xbmc/windowing/harmonyos                    windowing/harmonyos

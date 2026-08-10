@@ -264,6 +264,17 @@ platform_cc=gcc
 platform_cxx=g++
 
 case $host in
+  aarch64*-*-ohos*|aarch64*-*-linux-musl*)
+    use_toolchain="${use_toolchain:-$use_sdk_path/llvm/bin}"
+    # Use the target-prefixed OHOS drivers so libtool keeps the target when it
+    # reconstructs link commands. Passing --target only through CFLAGS is not
+    # sufficient: libtool drops it at the shared-library link step and the
+    # generic clang driver then selects the host CRT and libraries.
+    platform_cc=aarch64-unknown-linux-ohos-clang
+    platform_cxx=aarch64-unknown-linux-ohos-clang++
+    platform_tool_prefix=llvm-
+    use_linker=ld.lld
+  ;;
   *-*linux-android*)
     use_toolchain="${use_toolchain:-$use_ndk_path/toolchains/llvm/prebuilt/$android_toolchain_name}"
     platform_cc=$use_host$use_ndk_api-clang
@@ -411,6 +422,26 @@ case $host in
     platform_os="android"
     meson_system="android"
     #android builds are always cross
+    cross_compiling="yes"
+  ;;
+  aarch64*-*-ohos*|aarch64*-*-linux-musl*)
+    if test "$use_platform" != "harmonyos"; then
+      AC_MSG_ERROR([aarch64-linux-musl currently requires --with-platform=harmonyos])
+    fi
+    if test -z "$use_sdk_path"; then
+      AC_MSG_ERROR([--with-sdk-path must point to the HarmonyOS native SDK])
+    fi
+    meson_cpu="aarch64"
+    use_cpu="arm64-v8a"
+    ohos_sysroot="$use_sdk_path/sysroot"
+    platform_cflags="--target=aarch64-linux-ohos --sysroot=$ohos_sysroot -fPIC -DPIC -D__MUSL__"
+    platform_cxxflags="$platform_cflags"
+    optimize_flags="-O2"
+    platform_ldflags="--target=aarch64-linux-ohos --sysroot=$ohos_sysroot -fuse-ld=lld -Wl,-rpath-link=$prefix/$deps_dir/lib"
+    platform_os="harmonyos"
+    meson_system="ohos"
+    target_platform="harmonyos"
+    app_rendersystem="gles"
     cross_compiling="yes"
   ;;
   arm-webos-linux-gnueabi|arm-starfish-linux-gnueabi)
@@ -589,6 +620,8 @@ case $use_platform in
   webos)
     ;;
   wasm)
+    ;;
+  harmonyos)
     ;;
   auto)
     ;;

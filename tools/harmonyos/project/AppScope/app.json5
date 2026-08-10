@@ -1,0 +1,10 @@
+{
+  "app": {
+    "bundleName": "org.xbmc.kodi.harmonyos",
+    "vendor": "Kodi Foundation",
+    "versionCode": 22000008,
+    "versionName": "22.0.0-harmony8",
+    "icon": "$media:app_icon",
+    "label": "$string:app_name"
+  }
+}

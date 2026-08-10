@@ -21,6 +21,9 @@
 #include "utils/XBMCTinyXML2.h"
 #include "utils/XMLUtils.h"
 #include "utils/log.h"
+#ifdef TARGET_HARMONYOS
+#include "platform/harmonyos/HarmonyRuntime.h"
+#endif
 
 #include <cstdlib>
 #include <cstring>
@@ -79,7 +82,24 @@ bool CMediaSourceSettings::Load(const std::string& file)
   Clear();
 
   if (!CFileUtils::Exists(file))
+#ifdef TARGET_HARMONYOS
+  {
+    const std::string downloadDirectory = CHarmonyRuntime::Get().DownloadDirectory();
+    if (downloadDirectory.empty())
+      return false;
+
+    CMediaSource source;
+    source.strName = "Downloads";
+    source.strPath = downloadDirectory;
+    source.m_ignore = true;
+    source.m_iDriveType = SourceType::LOCAL;
+    for (const std::string_view type : {"video", "music", "pictures", "files"})
+      AddShare(type, source);
+    return true;
+  }
+#else
     return false;
+#endif
 
   CLog::Log(LOGINFO, "CMediaSourceSettings: loading media sources from {}", file);
 
@@ -104,6 +124,20 @@ bool CMediaSourceSettings::Load(const std::string& file)
   GetSources(rootElement, "files", m_fileSources, m_defaultFileSource);
   GetSources(rootElement, "music", m_musicSources, m_defaultMusicSource);
   GetSources(rootElement, "games", m_gameSources, dummy);
+
+#ifdef TARGET_HARMONYOS
+  const std::string downloadDirectory = CHarmonyRuntime::Get().DownloadDirectory();
+  if (!downloadDirectory.empty())
+  {
+    CMediaSource source;
+    source.strName = "Downloads";
+    source.strPath = downloadDirectory;
+    source.m_ignore = true;
+    source.m_iDriveType = SourceType::LOCAL;
+    for (const std::string_view type : {"video", "music", "pictures", "files"})
+      AddShare(type, source);
+  }
+#endif
 
   return true;
 }

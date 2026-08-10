@@ -1,0 +1,30 @@
+/*
+ *  Copyright (C) 2005-2026 Team Kodi
+ *  SPDX-License-Identifier: GPL-2.0-or-later
+ *  See LICENSES/README.md for more information.
+ */
+
+#pragma once
+
+#include_next <ranges>
+
+#ifdef TARGET_HARMONYOS
+
+#include <tuple>
+#include <utility>
+
+// OpenHarmony's current libc++ has the C++20 transform view but not the
+// convenience keys/values adaptors (P1035R7). Express them in terms of the
+// supported primitive so Kodi sources can retain the standard spelling.
+namespace std::ranges::views
+{
+inline constexpr auto keys = transform([](auto&& entry) -> decltype(auto) {
+  return std::get<0>(std::forward<decltype(entry)>(entry));
+});
+
+inline constexpr auto values = transform([](auto&& entry) -> decltype(auto) {
+  return std::get<1>(std::forward<decltype(entry)>(entry));
+});
+} // namespace std::ranges::views
+
+#endif

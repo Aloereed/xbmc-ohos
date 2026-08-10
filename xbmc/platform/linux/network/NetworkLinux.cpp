@@ -233,6 +233,22 @@ std::vector<std::string> CNetworkLinux::GetNameServers()
 {
   std::vector<std::string> result;
 
+#if defined(TARGET_HARMONYOS)
+  FILE* fp = fopen("/etc/resolv.conf", "r");
+  if (!fp)
+    return result;
+
+  char* line = nullptr;
+  size_t lineLength = 0;
+  while (getdelim(&line, &lineLength, '\n', fp) > 0)
+  {
+    char address[INET6_ADDRSTRLEN] = {};
+    if (sscanf(line, "nameserver %45s", address) == 1)
+      result.emplace_back(address);
+  }
+  free(line);
+  fclose(fp);
+#else
   res_init();
 
   for (int i = 0; i < _res.nscount; i++)
@@ -240,6 +256,7 @@ std::vector<std::string> CNetworkLinux::GetNameServers()
     std::string ns = inet_ntoa(_res.nsaddr_list[i].sin_addr);
     result.push_back(ns);
   }
+#endif
   return result;
 }
 

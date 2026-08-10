@@ -1230,8 +1230,9 @@ std::vector<AddonInfoPtr> CAddonMgr::GetAddonInfos(bool onlyEnabled,
     if (addon->MainType() == AddonType::UNKNOWN)
       continue;
 
+    const auto addonInfo{addon};
     const auto it =
-        std::ranges::find_if(types, [&addon](AddonType t) { return addon->HasType(t); });
+        std::ranges::find_if(types, [&addonInfo](AddonType t) { return addonInfo->HasType(t); });
     if (it != types.end())
       infos.emplace_back(addon);
   }

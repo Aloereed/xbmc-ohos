@@ -127,19 +127,34 @@ bool CAEEncoderFFmpeg::Initialize(AEAudioFormat& format, bool allow_planar_input
   {
     const AVChannelLayout* channelLayouts = nullptr;
     int numLayouts = 0;
+#if LIBAVCODEC_VERSION_INT >= AV_VERSION_INT(61, 12, 100)
     avcodec_get_supported_config(m_CodecCtx, codec, AV_CODEC_CONFIG_CHANNEL_LAYOUT, 0,
                                  reinterpret_cast<const void**>(&channelLayouts), &numLayouts);
-
-    std::vector<CAEChannelInfo> layouts;
-    layouts.reserve(numLayouts);
-    for (int i = 0; i < numLayouts; ++i)
+#else
+    channelLayouts = codec->ch_layouts;
+    if (channelLayouts)
     {
-      layouts.emplace_back(CAEUtil::GetAEChannelLayout(channelLayouts[i].u.mask));
+      while (channelLayouts[numLayouts].nb_channels != 0)
+        ++numLayouts;
     }
+#endif
 
-    const int best = format.m_channelLayout.BestMatch(layouts);
-    format.m_channelLayout = layouts[best];
-    channelLayout = CAEUtil::GetAVChannelLayout(format.m_channelLayout);
+    if (channelLayouts && numLayouts > 0)
+    {
+      std::vector<CAEChannelInfo> layouts;
+      layouts.reserve(numLayouts);
+      for (int i = 0; i < numLayouts; ++i)
+      {
+        layouts.emplace_back(CAEUtil::GetAEChannelLayout(channelLayouts[i].u.mask));
+      }
+
+      const int best = format.m_channelLayout.BestMatch(layouts);
+      if (best >= 0)
+      {
+        format.m_channelLayout = layouts[best];
+        channelLayout = CAEUtil::GetAVChannelLayout(format.m_channelLayout);
+      }
+    }
   }
 
   av_channel_layout_uninit(&m_CodecCtx->ch_layout);
@@ -374,4 +389,3 @@ double CAEEncoderFFmpeg::GetDelay(unsigned int bufferSize)
 
   return ((double)frames + ((double)bufferSize * m_OutputRatio)) * m_SampleRateMul;
 }
-

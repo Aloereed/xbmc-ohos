@@ -419,10 +419,10 @@ if(NOT ${CORE_SYSTEM_NAME} MATCHES "windows")
   file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/system/players/VideoPlayer)
 endif()
 
-if(NOT CORE_SYSTEM_NAME STREQUAL windows AND NOT CORE_SYSTEM_NAME STREQUAL android AND NOT CORE_SYSTEM_NAME STREQUAL windowsstore)
+if(NOT CORE_SYSTEM_NAME STREQUAL windows AND NOT CORE_SYSTEM_NAME STREQUAL android AND NOT CORE_SYSTEM_NAME STREQUAL harmonyos AND NOT CORE_SYSTEM_NAME STREQUAL windowsstore)
   configure_file(${CMAKE_SOURCE_DIR}/xbmc/DllPaths_generated.h.in
                  ${CORE_BUILD_DIR}/DllPaths_generated.h @ONLY)
-elseif(CORE_SYSTEM_NAME STREQUAL android)
+elseif(CORE_SYSTEM_NAME STREQUAL android OR CORE_SYSTEM_NAME STREQUAL harmonyos)
   configure_file(${CMAKE_SOURCE_DIR}/xbmc/DllPaths_generated_android.h.in
                  ${CORE_BUILD_DIR}/DllPaths_generated_android.h @ONLY)
 endif()
@@ -471,7 +471,7 @@ if(WIN32)
 endif()
 
 # main binary
-if(NOT CORE_SYSTEM_NAME STREQUAL android)
+if(NOT CORE_SYSTEM_NAME STREQUAL android AND NOT CORE_SYSTEM_NAME STREQUAL harmonyos)
   if(CORE_SYSTEM_NAME STREQUAL windowsstore)
     winstore_add_target_properties(${APP_NAME_LC})
   endif()
@@ -566,7 +566,7 @@ if(WIN32)
     set_target_properties(${APP_NAME_LC} PROPERTIES VS_USER_PROPS ${VCPROJECT_PROPS_FILE}
                           VS_WINDOWS_TARGET_PLATFORM_MIN_VERSION ${VS_MINIMUM_SDK_VERSION})
   endif()
-elseif(CORE_SYSTEM_NAME STREQUAL android)
+elseif(CORE_SYSTEM_NAME STREQUAL android OR CORE_SYSTEM_NAME STREQUAL harmonyos)
   # Nothing
 elseif(CORE_SYSTEM_NAME STREQUAL darwin_embedded OR CORE_SYSTEM_NAME STREQUAL osx)
   # Build all apple app target as bundled and dont sign.

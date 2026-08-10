@@ -697,21 +697,32 @@ static_assert(std::ranges::all_of(
     &ISO639_2_TB::terminological));
 
 // None of the B codes can exist as T code of the main ISO 639-2 table
-static_assert(std::ranges::none_of(
-    ISO639_2_TB_Mappings,
-    [](auto bCode)
-    { return std::ranges::binary_search(TableISO639_2ByCode, bCode, {}, &LCENTRY::code); },
-    &ISO639_2_TB::bibliographic));
+static_assert([]
+              {
+                for (const auto& mapping : ISO639_2_TB_Mappings)
+                {
+                  for (const auto& entry : TableISO639_2ByCode)
+                  {
+                    if (entry.code == mapping.bibliographic)
+                      return false;
+                  }
+                }
+                return true;
+              }());
 
 // None of the B codes are mapped T codes
-static_assert(std::ranges::none_of(
-    ISO639_2_TB_Mappings,
-    [](auto bCode)
-    {
-      return std::ranges::binary_search(ISO639_2_TB_Mappings, bCode, {},
-                                        &ISO639_2_TB::terminological);
-    },
-    &ISO639_2_TB::bibliographic));
+static_assert([]
+              {
+                for (const auto& mapping : ISO639_2_TB_Mappings)
+                {
+                  for (const auto& candidate : ISO639_2_TB_Mappings)
+                  {
+                    if (candidate.terminological == mapping.bibliographic)
+                      return false;
+                  }
+                }
+                return true;
+              }());
 
 // The T codes of all additional name entries exist in the main ISO 639-2 table
 static_assert(std::ranges::all_of(

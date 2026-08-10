@@ -65,6 +65,13 @@ ifeq ($(OS),android)
   LIBUUID = libuuid
 endif
 
+ifeq ($(OS),harmonyos)
+  EXCLUDED_DEPENDS = libusb samba samba-gplv3 libcdio libcdio-gplv3
+  DEPENDS += crossguid curl exiv2 flatbuffers fmt libdvdcss libdvdread libdvdnav \
+             liblzo2 libuuid nlohmann_json pcre2 spdlog taglib tinyxml2
+  LIBUUID = libuuid
+endif
+
 ifeq ($(OS),wasm)
   DEPENDS += libuuid
   LIBUUID = libuuid

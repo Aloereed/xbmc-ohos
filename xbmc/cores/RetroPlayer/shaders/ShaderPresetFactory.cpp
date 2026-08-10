@@ -111,9 +111,11 @@ void CShaderPresetFactory::UpdateAddons()
   auto oldAddons = std::move(m_shaderAddons);
   for (auto& [addonId, shaderAddon] : oldAddons)
   {
+    // Clang 15 in the OpenHarmony SDK cannot capture a structured binding.
+    const auto id{addonId};
     const bool bIsDisabled =
-        std::ranges::find_if(addonInfo, [&addonId](const AddonInfoPtr& addon)
-                             { return addonId == addon->ID(); }) == addonInfo.end();
+        std::ranges::find_if(addonInfo, [&id](const AddonInfoPtr& addon)
+                             { return id == addon->ID(); }) == addonInfo.end();
 
     if (bIsDisabled)
       UnregisterLoader(shaderAddon.get());

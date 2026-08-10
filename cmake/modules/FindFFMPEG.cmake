@@ -24,6 +24,42 @@
 # --------
 #
 
+set(KODI_OHOS_PREBUILT_ROOT "" CACHE PATH
+    "HarmonyOS prebuilt root containing FFmpeg/arm64-v8a or an FFmpeg architecture prefix")
+
+# HarmonyOS initially consumes the already validated FFmpeg 6 build used by the
+# reference VLC port. Its pkg-config files contain paths from the build host, so
+# locate the files directly and expose relocation-safe imported targets instead.
+set(_ffmpeg_ohos_prebuilt FALSE)
+if(CORE_SYSTEM_NAME STREQUAL harmonyos AND KODI_OHOS_PREBUILT_ROOT)
+  set(_ffmpeg_ohos_candidates
+      "${KODI_OHOS_PREBUILT_ROOT}"
+      "${KODI_OHOS_PREBUILT_ROOT}/FFmpeg/${CPU}"
+      "${KODI_OHOS_PREBUILT_ROOT}/FFmpeg/arm64-v8a"
+      "${KODI_OHOS_PREBUILT_ROOT}/${CPU}")
+
+  foreach(_candidate IN LISTS _ffmpeg_ohos_candidates)
+    if(EXISTS "${_candidate}/include/libavcodec/ohosavcodec.h" AND
+       EXISTS "${_candidate}/lib/libavcodec.so")
+      get_filename_component(FFMPEG_OHOS_PREFIX "${_candidate}" REALPATH)
+      set(_ffmpeg_ohos_prebuilt TRUE)
+      break()
+    endif()
+  endforeach()
+
+  if(NOT _ffmpeg_ohos_prebuilt)
+    message(FATAL_ERROR
+            "KODI_OHOS_PREBUILT_ROOT does not contain a usable FFmpeg OHOS prefix. "
+            "Expected include/libavcodec/ohosavcodec.h and lib/libavcodec.so below "
+            "the root itself or FFmpeg/arm64-v8a.")
+  endif()
+
+  set(ENABLE_INTERNAL_FFMPEG OFF)
+  set(DISABLE_FFMPEG_SOURCE_PLUGINS ON CACHE BOOL
+      "The validated HarmonyOS FFmpeg prefix does not contain libpostproc" FORCE)
+  message(STATUS "Using HarmonyOS prebuilt FFmpeg: ${FFMPEG_OHOS_PREFIX}")
+endif()
+
 # Macro to build internal FFmpeg
 # Refactoring to a macro allows simple fallthrough callback if system ffmpeg failure
 macro(buildFFMPEG)
@@ -276,7 +312,15 @@ endmacro()
 
 # Allows building with external ffmpeg not found in system paths,
 # without library version checks
-if(WITH_FFMPEG)
+if(_ffmpeg_ohos_prebuilt)
+  set(REQUIRED_FFMPEG_VERSION 6.1.2)
+  set(_avutil_ver "=58.29.100")
+  set(_avcodec_ver "=60.31.102")
+  set(_avformat_ver "=60.16.100")
+  set(_avfilter_ver "=9.12.100")
+  set(_swscale_ver "=7.5.100")
+  set(_swresample_ver "=4.12.100")
+elseif(WITH_FFMPEG)
   set(FFMPEG_PATH ${WITH_FFMPEG})
   message(STATUS "Warning: FFmpeg version checking disabled")
   set(REQUIRED_FFMPEG_VERSION undef)
@@ -325,7 +369,7 @@ if(NOT DISABLE_FFMPEG_SOURCE_PLUGINS)
 endif()
 
 # Check for dav1d dep rebuild property
-if(KODI_DEPENDSBUILD OR (WIN32 OR WINDOWS_STORE))
+if(NOT _ffmpeg_ohos_prebuilt AND (KODI_DEPENDSBUILD OR (WIN32 OR WINDOWS_STORE)))
   find_package(Dav1d ${SEARCH_QUIET})
   if(TARGET LIBRARY::Dav1d)
     get_target_property(FFMPEG_DEP_BUILD LIBRARY::Dav1d LIB_BUILD)
@@ -338,6 +382,41 @@ endif()
 
 if(ENABLE_INTERNAL_FFMPEG)
   buildFFMPEG()
+elseif(_ffmpeg_ohos_prebuilt)
+  set(FFMPEG_INCLUDE_DIRS "${FFMPEG_OHOS_PREFIX}/include")
+
+  # Verify the ABI family before defining targets. This deliberately checks the
+  # headers and shared objects as one unit to prevent FFmpeg 6/8 mixing.
+  file(STRINGS "${FFMPEG_INCLUDE_DIRS}/libavcodec/version_major.h"
+       _ffmpeg_avcodec_major_line
+       REGEX "^#define LIBAVCODEC_VERSION_MAJOR[ \t]+60$")
+  file(STRINGS "${FFMPEG_INCLUDE_DIRS}/libavutil/version.h"
+       _ffmpeg_avutil_major_line
+       REGEX "^#define LIBAVUTIL_VERSION_MAJOR[ \t]+58$")
+  if(NOT _ffmpeg_avcodec_major_line OR NOT _ffmpeg_avutil_major_line)
+    message(FATAL_ERROR
+            "HarmonyOS FFmpeg headers are not the validated libavcodec 60/libavutil 58 ABI")
+  endif()
+
+  foreach(_ffmpeg_pkg IN ITEMS ${FFMPEG_PKGS})
+    string(REGEX REPLACE "[>]?=.*" "" _libname "${_ffmpeg_pkg}")
+    string(REPLACE "lib" "" _shortname "${_libname}")
+    string(TOUPPER "${_libname}" _libname_upper)
+    set(_location "${FFMPEG_OHOS_PREFIX}/lib/lib${_shortname}.so")
+
+    if(NOT EXISTS "${_location}")
+      message(FATAL_ERROR "HarmonyOS FFmpeg component is missing: ${_location}")
+    endif()
+
+    set(FFMPEG_${_libname_upper} "${_location}")
+    add_library(ffmpeg::${_libname} SHARED IMPORTED)
+    set_target_properties(ffmpeg::${_libname} PROPERTIES
+                                             IMPORTED_LOCATION "${_location}"
+                                             INTERFACE_INCLUDE_DIRECTORIES "${FFMPEG_INCLUDE_DIRS}")
+  endforeach()
+
+  set(FFMPEG_FOUND 1)
+  set(FFMPEG_VERSION ${REQUIRED_FFMPEG_VERSION})
 else()
   # external FFMPEG
   if(FFMPEG_PATH)
@@ -514,7 +593,8 @@ if(FFMPEG_FOUND)
   endforeach()
 
   # Always enable build job for windows. Msys scripts handle rebuild requirements
-  if((WIN32 OR WINDOWS_STORE) AND NOT TARGET ${${${CMAKE_FIND_PACKAGE_NAME}_MODULE}_BUILD_NAME})
+  if(NOT _ffmpeg_ohos_prebuilt AND (WIN32 OR WINDOWS_STORE) AND
+     NOT TARGET ${${${CMAKE_FIND_PACKAGE_NAME}_MODULE}_BUILD_NAME})
     buildFFMPEG()
   endif()
 

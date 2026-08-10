@@ -163,8 +163,10 @@ bool CPVREpgTagsContainer::UpdateEntries(const CPVREpgTagsContainer& tags)
       tag->SetChannelData(m_channelData);
       tag->SetEpgID(m_iEpgID);
 
-      const auto it = std::ranges::find_if(existingTags, [&tag](const auto& t)
-                                           { return t->StartAsUTC() == tag->StartAsUTC(); });
+      // Clang 15 in the OpenHarmony SDK cannot capture a structured binding.
+      const auto changedTag{tag};
+      const auto it = std::ranges::find_if(existingTags, [&changedTag](const auto& t)
+                                           { return t->StartAsUTC() == changedTag->StartAsUTC(); });
 
       if (it != existingTags.cend())
       {

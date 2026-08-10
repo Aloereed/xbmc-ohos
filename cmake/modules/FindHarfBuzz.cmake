@@ -22,6 +22,13 @@ if(NOT TARGET ${APP_NAME_LC}::${CMAKE_FIND_PACKAGE_NAME})
 
   if(${${CMAKE_FIND_PACKAGE_NAME}_SEARCH_NAME}_FOUND)
     if(TARGET harfbuzz::harfbuzz)
+      if(CORE_SYSTEM_NAME STREQUAL harmonyos AND KODI_OHOS_PREBUILT_ROOT)
+        # HarfBuzz's generated config derives its filename from
+        # CMAKE_SHARED_LIBRARY_SUFFIX. CMake leaves that empty for the unknown
+        # OHOS system, producing an invalid extensionless imported path.
+        set_target_properties(harfbuzz::harfbuzz PROPERTIES
+          IMPORTED_LOCATION "${KODI_OHOS_PREBUILT_ROOT}/lib/libharfbuzz.so")
+      endif()
       add_library(${APP_NAME_LC}::${CMAKE_FIND_PACKAGE_NAME} ALIAS harfbuzz::harfbuzz)
 
       if(WIN32 OR WINDOWS_STORE)

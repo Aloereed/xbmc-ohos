@@ -1,0 +1,7 @@
+{
+  "string": [
+    { "name": "module_desc", "value": "Kodi media center for HarmonyOS" },
+    { "name": "EntryAbility_desc", "value": "Kodi" },
+    { "name": "EntryAbility_label", "value": "Kodi" }
+  ]
+}
