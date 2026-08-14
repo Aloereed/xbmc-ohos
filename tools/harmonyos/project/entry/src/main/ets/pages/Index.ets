@@ -25,6 +25,13 @@ struct Index {
     this.ensurePrivacyConsent();
   }
 
+  onBackPress(): boolean {
+    if (this.showPrivacyDialog) {
+      return true;
+    }
+    return this.runtimeReady && aloecodi.back();
+  }
+
   private consentPath(): string {
     const context = this.hostContext();
     return context !== undefined ? `${context.filesDir}/${PRIVACY_CONSENT_FILE}` : '';

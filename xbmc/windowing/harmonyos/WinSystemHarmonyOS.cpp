@@ -106,6 +106,11 @@ bool CWinSystemHarmonyOS::SetFullScreen(bool fullScreen,
   return ResizeWindow(res.iWidth, res.iHeight, 0, 0);
 }
 
+bool CWinSystemHarmonyOS::HasCursor()
+{
+  return CHarmonyRuntime::Get().IsMouseInputActive();
+}
+
 void CWinSystemHarmonyOS::UpdateResolutions()
 {
   CWinSystemBase::UpdateResolutions();

@@ -471,6 +471,8 @@ void DispatchTouchEvent(OH_NativeXComponent* component, void* window)
       toolType == OH_NATIVEXCOMPONENT_TOOL_TYPE_MOUSE)
     return;
 
+  CHarmonyRuntime::Get().SetMouseInputActive(false);
+
   auto& input = CGenericTouchInputHandler::GetInstance();
   const uint32_t points =
       std::min<uint32_t>(event.numPoints, CGenericTouchInputHandler::MAX_POINTERS);
@@ -533,6 +535,8 @@ void DispatchMouseEvent(OH_NativeXComponent* component, void* window)
   if (OH_NativeXComponent_GetMouseEvent(component, window, &mouse) !=
       OH_NATIVEXCOMPONENT_RESULT_SUCCESS)
     return;
+
+  CHarmonyRuntime::Get().SetMouseInputActive(true);
 
   XBMC_Event event{};
   if (mouse.action == OH_NATIVEXCOMPONENT_MOUSE_MOVE)
@@ -604,6 +608,7 @@ napi_value MouseWheel(napi_env env, napi_callback_info info)
                      napi_get_value_double(env, argv[2], &delta) == napi_ok && delta != 0.0;
   if (valid)
   {
+    CHarmonyRuntime::Get().SetMouseInputActive(true);
     XBMC_Event event{};
     event.type = XBMC_MOUSEBUTTONDOWN;
     event.button.button = delta < 0.0 ? XBMC_BUTTON_WHEELUP : XBMC_BUTTON_WHEELDOWN;
@@ -616,6 +621,24 @@ napi_value MouseWheel(napi_env env, napi_callback_info info)
 
   napi_value result = nullptr;
   napi_get_boolean(env, valid, &result);
+  return result;
+}
+
+napi_value Back(napi_env env, napi_callback_info info)
+{
+  const std::shared_ptr<CAppInboundProtocol> appPort = CServiceBroker::GetAppPort();
+  if (appPort)
+  {
+    XBMC_Event event{};
+    event.type = XBMC_KEYDOWN;
+    event.key.keysym.sym = XBMCK_ESCAPE;
+    appPort->OnEvent(event);
+    event.type = XBMC_KEYUP;
+    appPort->OnEvent(event);
+  }
+
+  napi_value result = nullptr;
+  napi_get_boolean(env, appPort != nullptr, &result);
   return result;
 }
 
@@ -692,6 +715,7 @@ napi_value OpenUri(napi_env env, napi_callback_info info)
 napi_value Init(napi_env env, napi_value exports)
 {
   const napi_property_descriptor properties[] = {
+      {"back", nullptr, Back, nullptr, nullptr, nullptr, napi_default, nullptr},
       {"configure", nullptr, Configure, nullptr, nullptr, nullptr, napi_default, nullptr},
       {"mouseWheel", nullptr, MouseWheel, nullptr, nullptr, nullptr, napi_default, nullptr},
       {"nativeVersion", nullptr, NativeVersion, nullptr, nullptr, nullptr, napi_default, nullptr},

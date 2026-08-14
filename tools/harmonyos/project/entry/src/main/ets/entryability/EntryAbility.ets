@@ -24,6 +24,20 @@ export default class EntryAbility extends UIAbility {
   }
 
   onWindowStageCreate(windowStage: window.WindowStage): void {
+    try {
+      const mainWindow = windowStage.getMainWindowSync();
+      mainWindow.setWindowLayoutFullScreen(true).catch((error: Error) => {
+        hilog.warn(DOMAIN, TAG, 'Failed to enable full-screen layout: %{public}s',
+          JSON.stringify(error));
+      });
+      mainWindow.setWindowSystemBarEnable([]).catch((error: Error) => {
+        hilog.warn(DOMAIN, TAG, 'Failed to hide system bars: %{public}s', JSON.stringify(error));
+      });
+    } catch (error) {
+      hilog.warn(DOMAIN, TAG, 'Failed to configure immersive window: %{public}s',
+        JSON.stringify(error));
+    }
+
     windowStage.loadContent('pages/Index', (error) => {
       if (error.code) {
         hilog.error(DOMAIN, TAG, 'Failed to load AloeCodi page: %{public}s', JSON.stringify(error));

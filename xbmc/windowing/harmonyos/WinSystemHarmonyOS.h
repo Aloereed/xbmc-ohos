@@ -28,7 +28,7 @@ public:
   bool SetFullScreen(bool fullScreen, RESOLUTION_INFO& res, bool blankOtherDisplays) override;
   void UpdateResolutions() override;
   bool CanDoWindowed() override { return false; }
-  bool HasCursor() override { return true; }
+  bool HasCursor() override;
   bool MessagePump() override;
   void Register(IDispResource* resource) override;
   void Unregister(IDispResource* resource) override;

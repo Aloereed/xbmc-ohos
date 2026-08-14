@@ -26,6 +26,8 @@ public:
   std::string DataPath() const;
   void SetDownloadDirectory(std::string path);
   std::string DownloadDirectory() const;
+  void SetMouseInputActive(bool active);
+  bool IsMouseInputActive() const;
 
 private:
   CHarmonyRuntime() = default;
@@ -39,4 +41,5 @@ private:
   std::string m_homePath{"/data/storage/el2/base/files"};
   std::string m_dataPath{"/data/storage/el2/base/files/aloecodi"};
   std::string m_downloadDirectory;
+  bool m_mouseInputActive{false};
 };

@@ -104,3 +104,15 @@ std::string CHarmonyRuntime::DownloadDirectory() const
   std::lock_guard lock(m_mutex);
   return m_downloadDirectory;
 }
+
+void CHarmonyRuntime::SetMouseInputActive(bool active)
+{
+  std::unique_lock lock(m_mutex);
+  m_mouseInputActive = active;
+}
+
+bool CHarmonyRuntime::IsMouseInputActive() const
+{
+  std::unique_lock lock(m_mutex);
+  return m_mouseInputActive;
+}
