@@ -7,6 +7,7 @@
 #include "ServiceBroker.h"
 #include "application/AppInboundProtocol.h"
 #include "cores/VideoPlayer/VideoRenderers/LinuxRendererGLES.h"
+#include "cores/VideoPlayer/VideoRenderers/HwDecRender/RendererOHOSSurface.h"
 #include "guilib/DispResource.h"
 #include "platform/harmonyos/HarmonyRuntime.h"
 #include "settings/DisplaySettings.h"
@@ -31,6 +32,7 @@ std::unique_ptr<CWinSystemBase> CWinSystemHarmonyOS::CreateWinSystem()
 bool CWinSystemHarmonyOS::InitWindowSystem()
 {
   CLinuxRendererGLES::Register();
+  CRendererOHOSSurface::Register();
 
   if (!m_egl.CreateDisplay(EGL_DEFAULT_DISPLAY) ||
       !m_egl.InitializeDisplay(EGL_OPENGL_ES_API) || !m_egl.ChooseConfig(EGL_OPENGL_ES2_BIT))

@@ -23,23 +23,28 @@ if(NOT TARGET ${APP_NAME_LC}::${CMAKE_FIND_PACKAGE_NAME})
     if(PKG_CONFIG_FOUND)
       pkg_check_modules(SMBCLIENT smbclient ${SEARCH_QUIET})
 
-      # First item is the full path of the library file found
-      # pkg_check_modules does not populate a variable of the found library explicitly
-      list(GET SMBCLIENT_LINK_LIBRARIES 0 SMBCLIENT_LIBRARY)
+      if(SMBCLIENT_FOUND)
+        # First item is the full path of the library file found
+        # pkg_check_modules does not populate a variable of the found library explicitly
+        list(GET SMBCLIENT_LINK_LIBRARIES 0 SMBCLIENT_LIBRARY)
 
-      # Add link libraries for static lib usage
-      if(${SMBCLIENT_LIBRARY} MATCHES ".+\.a$" AND SMBCLIENT_LINK_LIBRARIES)
-        # Remove duplicates
-        list(REMOVE_DUPLICATES SMBCLIENT_LINK_LIBRARIES)
+        # Add link libraries for static lib usage
+        if(${SMBCLIENT_LIBRARY} MATCHES ".+\.a$" AND SMBCLIENT_LINK_LIBRARIES)
+          # Remove duplicates
+          list(REMOVE_DUPLICATES SMBCLIENT_LINK_LIBRARIES)
 
-        # Remove own library
-        list(FILTER SMBCLIENT_LINK_LIBRARIES EXCLUDE REGEX ".*smbclient.*\.a$")
-        set(PC_SMBCLIENT_LINK_LIBRARIES ${SMBCLIENT_LINK_LIBRARIES})
+          # Remove own library
+          list(FILTER SMBCLIENT_LINK_LIBRARIES EXCLUDE REGEX ".*smbclient.*\.a$")
+          set(PC_SMBCLIENT_LINK_LIBRARIES ${SMBCLIENT_LINK_LIBRARIES})
+        endif()
+
+        # pkgconfig sets SMBCLIENT_INCLUDEDIR, map this to our "standard" variable name
+        set(SMBCLIENT_INCLUDE_DIR ${SMBCLIENT_INCLUDEDIR})
+        set(SMBCLIENT_VERSION ${PC_SMBCLIENT_VERSION})
+      else()
+        find_path(SMBCLIENT_INCLUDE_DIR NAMES libsmbclient.h)
+        find_library(SMBCLIENT_LIBRARY NAMES smbclient)
       endif()
-
-      # pkgconfig sets SMBCLIENT_INCLUDEDIR, map this to our "standard" variable name
-      set(SMBCLIENT_INCLUDE_DIR ${SMBCLIENT_INCLUDEDIR})
-      set(SMBCLIENT_VERSION ${PC_SMBCLIENT_VERSION})
     else()
       find_path(SMBCLIENT_INCLUDE_DIR NAMES libsmbclient.h)
       find_library(SMBCLIENT_LIBRARY NAMES smbclient)

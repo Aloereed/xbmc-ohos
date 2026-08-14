@@ -11,7 +11,9 @@
 #include "input/mouse/MouseStat.h"
 #include "input/touch/generic/GenericTouchActionHandler.h"
 #include "input/touch/generic/GenericTouchInputHandler.h"
+#include "interfaces/AnnouncementManager.h"
 #include "platform/xbmc.h"
+#include "utils/Variant.h"
 #include "windowing/XBMC_events.h"
 
 #include "platform/posix/PlatformPosix.h"
@@ -28,12 +30,14 @@
 #include <ace/xcomponent/native_interface_xcomponent.h>
 #include <fcntl.h>
 #include <napi/native_api.h>
+#include <native_window/external_window.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
 namespace
 {
 std::atomic_bool g_kodiStarted{false};
+OHNativeWindow* g_videoWindow{nullptr};
 constexpr std::size_t TAR_BLOCK_SIZE = 512;
 constexpr const char* RUNTIME_MARKER = ".aloecodi-runtime-api23-v2";
 
@@ -46,6 +50,71 @@ std::string GetStringArgument(napi_env env, napi_value value)
   if (napi_get_value_string_utf8(env, value, result.data(), result.size() + 1, &size) != napi_ok)
     return {};
   return result;
+}
+
+std::string GetStringProperty(napi_env env, napi_value value, const char* name)
+{
+  napi_value property = nullptr;
+  if (napi_get_named_property(env, value, name, &property) != napi_ok)
+    return {};
+  return GetStringArgument(env, property);
+}
+
+std::string NormalizeMdnsType(std::string type)
+{
+  if (!type.empty() && type.back() != '.')
+    type.push_back('.');
+  return type;
+}
+
+std::map<std::string, std::string> GetMdnsTxtRecords(napi_env env, napi_value value)
+{
+  std::map<std::string, std::string> records;
+  bool isArray = false;
+  std::uint32_t length = 0;
+  if (napi_is_array(env, value, &isArray) != napi_ok || !isArray ||
+      napi_get_array_length(env, value, &length) != napi_ok)
+    return records;
+
+  for (std::uint32_t index = 0; index < length; ++index)
+  {
+    napi_value attribute = nullptr;
+    if (napi_get_element(env, value, index, &attribute) != napi_ok)
+      continue;
+    const std::string key = GetStringProperty(env, attribute, "key");
+    if (key.empty())
+      continue;
+
+    napi_value bytes = nullptr;
+    bool bytesAreArray = false;
+    std::uint32_t byteCount = 0;
+    if (napi_get_named_property(env, attribute, "value", &bytes) != napi_ok ||
+        napi_is_array(env, bytes, &bytesAreArray) != napi_ok || !bytesAreArray ||
+        napi_get_array_length(env, bytes, &byteCount) != napi_ok)
+      continue;
+
+    std::string text;
+    text.reserve(byteCount);
+    for (std::uint32_t byteIndex = 0; byteIndex < byteCount; ++byteIndex)
+    {
+      napi_value byteValue = nullptr;
+      std::uint32_t byte = 0;
+      if (napi_get_element(env, bytes, byteIndex, &byteValue) == napi_ok &&
+          napi_get_value_uint32(env, byteValue, &byte) == napi_ok)
+        text.push_back(static_cast<char>(byte & 0xffU));
+    }
+    records.emplace(key, std::move(text));
+  }
+  return records;
+}
+
+void AnnounceZeroconfUpdate()
+{
+  if (!g_kodiStarted.load())
+    return;
+  const auto manager = CServiceBroker::GetAnnouncementManager();
+  if (manager)
+    manager->Announce(ANNOUNCEMENT::Sources, "OnUpdated", CVariant{"zeroconf://"});
 }
 
 bool EnsureDirectory(const std::string& path)
@@ -712,16 +781,123 @@ napi_value OpenUri(napi_env env, napi_callback_info info)
   return result;
 }
 
+napi_value MdnsServiceUpsert(napi_env env, napi_callback_info info)
+{
+  std::size_t argc = 5;
+  napi_value argv[5] = {nullptr, nullptr, nullptr, nullptr, nullptr};
+  napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
+
+  HarmonyMdnsService service;
+  service.name = argc == 5 ? GetStringArgument(env, argv[0]) : std::string{};
+  service.type = argc == 5 ? NormalizeMdnsType(GetStringArgument(env, argv[1])) : std::string{};
+  service.address = argc == 5 ? GetStringArgument(env, argv[2]) : std::string{};
+  service.hostname = service.address;
+  std::int32_t port = 0;
+  const bool valid = argc == 5 && !service.name.empty() && !service.type.empty() &&
+                     !service.address.empty() && napi_get_value_int32(env, argv[3], &port) == napi_ok &&
+                     port > 0 && port <= 65535;
+  if (valid)
+  {
+    service.port = port;
+    service.txtRecords = GetMdnsTxtRecords(env, argv[4]);
+    if (CHarmonyRuntime::Get().UpsertMdnsService(std::move(service)))
+      AnnounceZeroconfUpdate();
+  }
+
+  napi_value result = nullptr;
+  napi_get_boolean(env, valid, &result);
+  return result;
+}
+
+napi_value MdnsServiceRemove(napi_env env, napi_callback_info info)
+{
+  std::size_t argc = 2;
+  napi_value argv[2] = {nullptr, nullptr};
+  napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
+  const std::string name = argc == 2 ? GetStringArgument(env, argv[0]) : std::string{};
+  const std::string type =
+      argc == 2 ? NormalizeMdnsType(GetStringArgument(env, argv[1])) : std::string{};
+  const bool valid = !name.empty() && !type.empty();
+  if (valid && CHarmonyRuntime::Get().RemoveMdnsService(name, type))
+    AnnounceZeroconfUpdate();
+
+  napi_value result = nullptr;
+  napi_get_boolean(env, valid, &result);
+  return result;
+}
+
+napi_value SetVideoSurface(napi_env env, napi_callback_info info)
+{
+  std::size_t argc = 1;
+  napi_value argv[1] = {nullptr};
+  napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
+  const std::string surfaceId = argc == 1 ? GetStringArgument(env, argv[0]) : std::string{};
+
+  bool success = false;
+  if (!surfaceId.empty())
+  {
+    try
+    {
+      const std::uint64_t id = std::stoull(surfaceId);
+      OHNativeWindow* window = nullptr;
+      if (OH_NativeWindow_CreateNativeWindowFromSurfaceId(id, &window) == 0 && window)
+      {
+        if (OH_NativeWindow_NativeWindowSetScalingModeV2(
+                window, OH_SCALING_MODE_SCALE_FIT_V2) != 0)
+        {
+          OH_NativeWindow_DestroyNativeWindow(window);
+          window = nullptr;
+        }
+      }
+      if (window)
+      {
+        if (g_videoWindow)
+          OH_NativeWindow_DestroyNativeWindow(g_videoWindow);
+        g_videoWindow = window;
+        CHarmonyRuntime::Get().SetVideoNativeWindow(window);
+        success = true;
+      }
+    }
+    catch (...)
+    {
+    }
+  }
+
+  napi_value result = nullptr;
+  napi_get_boolean(env, success, &result);
+  return result;
+}
+
+napi_value ClearVideoSurface(napi_env env, napi_callback_info info)
+{
+  CHarmonyRuntime::Get().SetVideoNativeWindow(nullptr);
+  if (g_videoWindow)
+  {
+    OH_NativeWindow_DestroyNativeWindow(g_videoWindow);
+    g_videoWindow = nullptr;
+  }
+  napi_value result = nullptr;
+  napi_get_undefined(env, &result);
+  return result;
+}
+
 napi_value Init(napi_env env, napi_value exports)
 {
   const napi_property_descriptor properties[] = {
       {"back", nullptr, Back, nullptr, nullptr, nullptr, napi_default, nullptr},
+      {"clearVideoSurface", nullptr, ClearVideoSurface, nullptr, nullptr, nullptr, napi_default,
+       nullptr},
       {"configure", nullptr, Configure, nullptr, nullptr, nullptr, napi_default, nullptr},
       {"mouseWheel", nullptr, MouseWheel, nullptr, nullptr, nullptr, napi_default, nullptr},
+      {"mdnsServiceRemove", nullptr, MdnsServiceRemove, nullptr, nullptr, nullptr, napi_default,
+       nullptr},
+      {"mdnsServiceUpsert", nullptr, MdnsServiceUpsert, nullptr, nullptr, nullptr, napi_default,
+       nullptr},
       {"nativeVersion", nullptr, NativeVersion, nullptr, nullptr, nullptr, napi_default, nullptr},
       {"openUri", nullptr, OpenUri, nullptr, nullptr, nullptr, napi_default, nullptr},
       {"setDownloadDirectory", nullptr, SetDownloadDirectory, nullptr, nullptr, nullptr, napi_default,
        nullptr},
+      {"setVideoSurface", nullptr, SetVideoSurface, nullptr, nullptr, nullptr, napi_default, nullptr},
   };
   napi_define_properties(env, exports, sizeof(properties) / sizeof(properties[0]), properties);
 

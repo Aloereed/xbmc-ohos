@@ -2,6 +2,7 @@ import { common } from '@kit.AbilityKit';
 import aloecodi from 'libaloecodi.so';
 import { fileIo as fs, fileUri, picker } from '@kit.CoreFileKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
+import mdns from '@ohos.net.mdns';
 import { webview } from '@kit.ArkWeb';
 
 const DOMAIN = 0x4b4f4449;
@@ -20,9 +21,17 @@ struct Index {
   @State showPrivacyDialog: boolean = false;
   private downloadRequestPending: boolean = false;
   private privacyWebController: webview.WebviewController = new webview.WebviewController();
+  private videoSurfaceController: XComponentController = new XComponentController();
+  private mdnsDiscoveries: Map<string, mdns.DiscoveryService> = new Map();
+  private mdnsResolving: Set<string> = new Set();
+  private mdnsLost: Set<string> = new Set();
 
   aboutToAppear(): void {
     this.ensurePrivacyConsent();
+  }
+
+  aboutToDisappear(): void {
+    this.stopMdnsDiscovery();
   }
 
   onBackPress(): boolean {
@@ -156,12 +165,97 @@ struct Index {
           });
           await this.requestDownloadDirectory(bridgePath);
         }
+        this.startMdnsDiscovery(context);
         this.runtimeReady = true;
       } else {
         this.runtimeError = 'AloeCodi runtime extraction failed';
       }
     } catch (error) {
       this.runtimeError = `AloeCodi runtime error: ${error}`;
+    }
+  }
+
+  private startMdnsDiscovery(context: common.UIAbilityContext): void {
+    if (this.mdnsDiscoveries.size > 0) {
+      return;
+    }
+
+    const serviceTypes: Array<string> =
+      ['_webdav._tcp', '_webdavs._tcp', '_smb._tcp', '_ftp._tcp'];
+    serviceTypes.forEach((serviceType: string): void => {
+      try {
+        const discovery = mdns.createDiscoveryService(context, serviceType);
+        discovery.on('serviceFound', (serviceInfo: mdns.LocalServiceInfo): void => {
+          const foundType = serviceInfo.serviceType.length > 0 ?
+            serviceInfo.serviceType : serviceType;
+          this.mdnsLost.delete(`${serviceInfo.serviceName}\n${foundType}`);
+          this.resolveMdnsService(context, serviceInfo, serviceType);
+        });
+        discovery.on('serviceLost', (serviceInfo: mdns.LocalServiceInfo): void => {
+          const resolvedType = serviceInfo.serviceType.length > 0 ?
+            serviceInfo.serviceType : serviceType;
+          this.mdnsLost.add(`${serviceInfo.serviceName}\n${resolvedType}`);
+          aloecodi.mdnsServiceRemove(serviceInfo.serviceName, resolvedType);
+          hilog.info(DOMAIN, TAG, 'mDNS service lost: %{public}s %{public}s',
+            serviceInfo.serviceName, resolvedType);
+        });
+        discovery.startSearchingMDNS();
+        this.mdnsDiscoveries.set(serviceType, discovery);
+        hilog.info(DOMAIN, TAG, 'Started mDNS discovery: %{public}s', serviceType);
+      } catch (error) {
+        hilog.error(DOMAIN, TAG, 'Failed to start mDNS discovery %{public}s: %{public}s',
+          serviceType, JSON.stringify(error));
+      }
+    });
+  }
+
+  private stopMdnsDiscovery(): void {
+    this.mdnsDiscoveries.forEach((discovery: mdns.DiscoveryService,
+      serviceType: string): void => {
+      try {
+        discovery.stopSearchingMDNS();
+        discovery.off('serviceFound');
+        discovery.off('serviceLost');
+      } catch (error) {
+        hilog.warn(DOMAIN, TAG, 'Failed to stop mDNS discovery %{public}s: %{public}s',
+          serviceType, JSON.stringify(error));
+      }
+    });
+    this.mdnsDiscoveries.clear();
+    this.mdnsResolving.clear();
+    this.mdnsLost.clear();
+  }
+
+  private async resolveMdnsService(context: common.UIAbilityContext,
+    serviceInfo: mdns.LocalServiceInfo, fallbackType: string): Promise<void> {
+    const serviceType = serviceInfo.serviceType.length > 0 ?
+      serviceInfo.serviceType : fallbackType;
+    const key = `${serviceInfo.serviceName}\n${serviceType}`;
+    if (this.mdnsResolving.has(key)) {
+      return;
+    }
+    this.mdnsResolving.add(key);
+    try {
+      const resolved = await mdns.resolveLocalService(context, serviceInfo);
+      const address = resolved.host?.address ?? '';
+      const port = resolved.port ?? 0;
+      if (address.length === 0 || port <= 0) {
+        hilog.warn(DOMAIN, TAG, 'mDNS resolve returned no endpoint: %{public}s %{public}s',
+          resolved.serviceName, serviceType);
+        return;
+      }
+      if (this.mdnsLost.has(key)) {
+        return;
+      }
+      aloecodi.mdnsServiceUpsert(resolved.serviceName, serviceType, address, port,
+        resolved.serviceAttribute ?? []);
+      hilog.info(DOMAIN, TAG, 'Resolved mDNS service: %{public}s %{public}s %{public}s:%{public}d',
+        resolved.serviceName, serviceType, address, port);
+    } catch (error) {
+      hilog.warn(DOMAIN, TAG, 'Failed to resolve mDNS service %{public}s %{public}s: %{public}s',
+        serviceInfo.serviceName, serviceType, JSON.stringify(error));
+    } finally {
+      this.mdnsResolving.delete(key);
     }
   }
 
@@ -274,12 +368,29 @@ struct Index {
     Stack({ alignContent: Alignment.Center }) {
       if (this.runtimeReady) {
         XComponent({
+          id: 'AloeCodiVideoSurface',
+          type: XComponentType.SURFACE,
+          controller: this.videoSurfaceController
+        })
+          .width('100%')
+          .height('100%')
+          .backgroundColor(Color.Black)
+          .onLoad((): void => {
+            const surfaceId = this.videoSurfaceController.getXComponentSurfaceId();
+            aloecodi.setVideoSurface(surfaceId);
+          })
+          .onDestroy((): void => {
+            aloecodi.clearVideoSurface();
+          })
+
+        XComponent({
           id: 'AloeCodiRenderSurface',
           type: XComponentType.SURFACE,
           libraryname: 'aloecodi'
         })
           .width('100%')
           .height('100%')
+          .backgroundColor(Color.Transparent)
           .focusable(true)
           .focusOnTouch(true)
           .defaultFocus(true)

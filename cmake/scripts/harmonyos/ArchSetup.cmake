@@ -6,7 +6,7 @@ set(ARCH_DEFINES -DTARGET_POSIX -DTARGET_HARMONYOS)
 set(APP_NAME AloeCodi)
 set(APP_PACKAGE com.aloereed.aloecodi)
 set(SYSTEM_DEFINES -D__STDC_CONSTANT_MACROS -D_FILE_OFFSET_BITS=64
-                   -D_LIBCPP_ENABLE_EXPERIMENTAL)
+                   -D_LIBCPP_ENABLE_EXPERIMENTAL -DHAS_ZEROCONF)
 set(CORE_MAIN_SOURCE ${CMAKE_SOURCE_DIR}/xbmc/platform/harmonyos/HarmonyApp.cpp)
 set(PLATFORM_DIR platform/harmonyos)
 set(PLATFORMDEFS_DIR platform/posix)
@@ -34,6 +34,14 @@ set(ENABLE_X11 OFF CACHE BOOL "" FORCE)
 set(ENABLE_OPTICAL OFF CACHE BOOL "" FORCE)
 set(ENABLE_MDNS OFF CACHE BOOL "" FORCE)
 set(ENABLE_DBUS OFF CACHE BOOL "" FORCE)
+set(ENABLE_UPNP ON CACHE BOOL "" FORCE)
+
+# Enable Kodi's native SMB implementation when the imported OpenHarmony
+# libsmbclient client bundle is present in the depends prefix.
+if(EXISTS "${DEPENDS_PATH}/include/libsmbclient.h" AND
+   EXISTS "${DEPENDS_PATH}/lib/libsmbclient.so")
+  set(ENABLE_SMBCLIENT ON CACHE BOOL "" FORCE)
+endif()
 
 # HarmonyOS musl exposes iconv through libc. CMake's stock FindIconv cannot
 # prove that for the custom OHOS system name, so provide the SDK locations.

@@ -20,6 +20,8 @@
 #include "platform/darwin/network/ZeroconfBrowserDarwin.h"
 #elif defined(TARGET_ANDROID)
 #include "platform/android/network/ZeroconfBrowserAndroid.h"
+#elif defined(TARGET_HARMONYOS)
+#include "platform/harmonyos/network/ZeroconfBrowserHarmonyOS.h"
 #elif defined(HAS_MDNS)
 #include "mdns/ZeroconfBrowserMDNS.h"
 #endif
@@ -54,6 +56,7 @@ CZeroconfBrowser::CZeroconfBrowser():mp_crit_sec(new CCriticalSection)
 #endif
   AddServiceType("_ftp._tcp.");
   AddServiceType("_webdav._tcp.");
+  AddServiceType("_webdavs._tcp.");
 #ifdef HAS_FILESYSTEM_NFS
   AddServiceType("_nfs._tcp.");
 #endif// HAS_FILESYSTEM_NFS
@@ -150,6 +153,8 @@ CZeroconfBrowser*  CZeroconfBrowser::GetInstance()
 #elif defined(TARGET_ANDROID)
     // WIP
     smp_instance = new CZeroconfBrowserAndroid;
+#elif defined(TARGET_HARMONYOS)
+    smp_instance = new CZeroconfBrowserHarmonyOS;
 #elif defined(HAS_MDNS)
     smp_instance = new CZeroconfBrowserMDNS;
 #endif

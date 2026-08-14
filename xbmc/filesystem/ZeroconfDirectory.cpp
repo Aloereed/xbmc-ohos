@@ -40,6 +40,8 @@ namespace
       return "FTP";
     else if(fcr_service_type == "_webdav._tcp.")
       return "WebDAV";
+    else if(fcr_service_type == "_webdavs._tcp.")
+      return "WebDAV (HTTPS)";
     else if(fcr_service_type == "_nfs._tcp.")
       return "NFS";
     else if(fcr_service_type == "_sftp-ssh._tcp.")
@@ -55,6 +57,8 @@ namespace
       fr_protocol = "ftp";
     else if(fcr_service_type == "_webdav._tcp.")
       fr_protocol = "dav";
+    else if(fcr_service_type == "_webdavs._tcp.")
+      fr_protocol = "davs";
     else if(fcr_service_type == "_nfs._tcp.")
       fr_protocol = "nfs";
     else if(fcr_service_type == "_sftp-ssh._tcp.")

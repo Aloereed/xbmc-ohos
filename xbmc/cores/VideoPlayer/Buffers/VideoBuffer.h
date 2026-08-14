@@ -122,6 +122,9 @@ public:
    */
   virtual void SyncEnd() {}
 
+  //! Submit an opaque platform-decoder buffer to its output surface.
+  virtual bool RenderToSurface(int64_t timestampNs) { return false; }
+
   /*!
    * \brief Return an AVDRMFrameDescriptor for platform-buffer-aware callers.
    *

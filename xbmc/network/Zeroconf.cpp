@@ -37,7 +37,7 @@ std::mutex singletonMutex;
 
 }
 
-#ifndef HAS_ZEROCONF
+#if !defined(HAS_ZEROCONF) || defined(TARGET_HARMONYOS)
 //dummy implementation used if no zeroconf is present
 //should be optimized away
 class CZeroconfDummy : public CZeroconf
@@ -142,7 +142,7 @@ CZeroconf*  CZeroconf::GetInstance()
   std::lock_guard<std::mutex> lock(singletonMutex);
   if(!smp_instance)
   {
-#ifndef HAS_ZEROCONF
+#if !defined(HAS_ZEROCONF) || defined(TARGET_HARMONYOS)
     smp_instance = new CZeroconfDummy;
 #else
 #if defined(TARGET_DARWIN)

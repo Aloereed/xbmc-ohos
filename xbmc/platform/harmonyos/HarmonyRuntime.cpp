@@ -72,6 +72,18 @@ void* CHarmonyRuntime::GetNativeWindow(std::uint64_t& width, std::uint64_t& heig
   return m_window;
 }
 
+void CHarmonyRuntime::SetVideoNativeWindow(void* window)
+{
+  std::lock_guard lock(m_mutex);
+  m_videoWindow = window;
+}
+
+void* CHarmonyRuntime::GetVideoNativeWindow() const
+{
+  std::lock_guard lock(m_mutex);
+  return m_videoWindow;
+}
+
 void CHarmonyRuntime::ConfigurePaths(std::string homePath, std::string dataPath)
 {
   std::lock_guard lock(m_mutex);
@@ -115,4 +127,59 @@ bool CHarmonyRuntime::IsMouseInputActive() const
 {
   std::unique_lock lock(m_mutex);
   return m_mouseInputActive;
+}
+
+bool CHarmonyRuntime::UpsertMdnsService(HarmonyMdnsService service)
+{
+  std::lock_guard lock(m_mutex);
+  for (auto& current : m_mdnsServices)
+  {
+    if (current.name == service.name && current.type == service.type)
+    {
+      const bool changed = current.hostname != service.hostname ||
+                           current.address != service.address || current.port != service.port ||
+                           current.txtRecords != service.txtRecords;
+      current = std::move(service);
+      return changed;
+    }
+  }
+  m_mdnsServices.emplace_back(std::move(service));
+  return true;
+}
+
+bool CHarmonyRuntime::RemoveMdnsService(const std::string& name, const std::string& type)
+{
+  std::lock_guard lock(m_mutex);
+  for (auto it = m_mdnsServices.begin(); it != m_mdnsServices.end(); ++it)
+  {
+    if (it->name == name && it->type == type)
+    {
+      m_mdnsServices.erase(it);
+      return true;
+    }
+  }
+  return false;
+}
+
+std::vector<HarmonyMdnsService> CHarmonyRuntime::MdnsServices() const
+{
+  std::lock_guard lock(m_mutex);
+  return m_mdnsServices;
+}
+
+bool CHarmonyRuntime::ResolveMdnsService(const std::string& name,
+                                         const std::string& type,
+                                         HarmonyMdnsService& service) const
+{
+  std::lock_guard lock(m_mutex);
+  for (const auto& current : m_mdnsServices)
+  {
+    if (current.name == name && current.type == type && !current.address.empty() &&
+        current.port > 0)
+    {
+      service = current;
+      return true;
+    }
+  }
+  return false;
 }

@@ -26,12 +26,19 @@
 #include "utils/StringUtils.h"
 #include "utils/XTimeUtils.h"
 #include "utils/log.h"
+#if defined(TARGET_HARMONYOS)
+#include "platform/harmonyos/HarmonyRuntime.h"
+#endif
 
 #include <memory>
 #include <mutex>
+#include <string_view>
 
 extern "C" {
 #include <libavcodec/defs.h>
+#if defined(TARGET_HARMONYOS)
+#include <libavcodec/ohosavcodec.h>
+#endif
 #include <libavfilter/avfilter.h>
 #include <libavfilter/buffersink.h>
 #include <libavfilter/buffersrc.h>
@@ -57,6 +64,13 @@ enum DecoderState
   STATE_SW_MULTI
 };
 
+#if defined(TARGET_HARMONYOS)
+static bool IsOhosAVCodec(const AVCodec* codec)
+{
+  return codec && codec->wrapper_name && std::string_view{codec->wrapper_name} == "ohosavcodec";
+}
+#endif
+
 enum EFilterFlags {
   FILTER_NONE                =  0x0,
   FILTER_DEINTERLACE_BWDIF   =  0x1,  //< use first deinterlace mode
@@ -80,6 +94,9 @@ public:
 
   void SetRef(AVFrame *frame);
   void Unref();
+#if defined(TARGET_HARMONYOS)
+  bool RenderToSurface(int64_t timestampNs) override;
+#endif
 
 protected:
   AVFrame* m_pFrame;
@@ -121,6 +138,16 @@ void CVideoBufferFFmpeg::Unref()
 {
   av_frame_unref(m_pFrame);
 }
+
+#if defined(TARGET_HARMONYOS)
+bool CVideoBufferFFmpeg::RenderToSurface(int64_t timestampNs)
+{
+  if (!m_pFrame || m_pFrame->format != AV_PIX_FMT_OHOSCODEC || !m_pFrame->data[3])
+    return false;
+  auto* surface = reinterpret_cast<OHOSAVCodecSurfaceCtx*>(m_pFrame->data[3]);
+  return av_ohosavcodec_render_buffer_at_time(surface, timestampNs) >= 0;
+}
+#endif
 
 //------------------------------------------------------------------------------
 
@@ -338,6 +365,28 @@ bool CDVDVideoCodecFFmpeg::Open(CDVDStreamInfo &hints, CDVDCodecOptions &options
 
   const AVCodec* pCodec = nullptr;
 
+#if defined(TARGET_HARMONYOS)
+  // The OpenHarmony FFmpeg build exposes platform decoders backed by OH_VideoDecoder.
+  // Use their buffer mode here so decoded frames continue through Kodi's GLES renderer;
+  // surface mode would contend with the GUI for the single XComponent native window.
+  if (m_decoderState != STATE_HW_FAILED && !(hints.codecOptions & CODEC_FORCE_SOFTWARE))
+  {
+    const char* hardwareCodecName = nullptr;
+    if (hints.codec == AV_CODEC_ID_H264)
+      hardwareCodecName = "h264_ohosavcodec";
+    else if (hints.codec == AV_CODEC_ID_HEVC)
+      hardwareCodecName = "hevc_ohosavcodec";
+
+    if (hardwareCodecName)
+    {
+      pCodec = avcodec_find_decoder_by_name(hardwareCodecName);
+      if (!pCodec)
+        CLog::Log(LOGWARNING, "HarmonyOS hardware decoder {} is unavailable; using software",
+                  hardwareCodecName);
+    }
+  }
+#endif
+
   m_iOrientation = hints.orientation;
 
   m_formats.clear();
@@ -378,6 +427,24 @@ bool CDVDVideoCodecFFmpeg::Open(CDVDStreamInfo &hints, CDVDCodecOptions &options
   m_pCodecContext->workaround_bugs = FF_BUG_AUTODETECT;
   m_pCodecContext->get_format = GetFormat;
   m_pCodecContext->codec_tag = hints.codec_tag;
+
+#if defined(TARGET_HARMONYOS)
+  if (IsOhosAVCodec(pCodec))
+  {
+    void* nativeWindow = CHarmonyRuntime::Get().GetVideoNativeWindow();
+    OHOSAVCodecContext* context = nativeWindow ? av_ohosavcodec_alloc_context() : nullptr;
+    if (context && av_ohosavcodec_default_init(m_pCodecContext, context, nativeWindow) == 0)
+    {
+      m_pCodecContext->pix_fmt = AV_PIX_FMT_OHOSCODEC;
+      CLog::Log(LOGINFO, "CDVDVideoCodecFFmpeg: using OHOSAVCodec surface output");
+    }
+    else
+    {
+      av_free(context);
+      CLog::Log(LOGWARNING, "OHOS video surface unavailable; using decoder buffer output");
+    }
+  }
+#endif
 
 #if LIBAVCODEC_VERSION_MAJOR >= 60
   m_pCodecContext->flags = AV_CODEC_FLAG_COPY_OPAQUE;
@@ -438,6 +505,16 @@ bool CDVDVideoCodecFFmpeg::Open(CDVDStreamInfo &hints, CDVDCodecOptions &options
   {
     CLog::Log(LOGDEBUG,"CDVDVideoCodecFFmpeg::Open() Unable to open codec");
     avcodec_free_context(&m_pCodecContext);
+#if defined(TARGET_HARMONYOS)
+    if (IsOhosAVCodec(pCodec))
+    {
+      CLog::Log(LOGWARNING,
+                "HarmonyOS hardware decoder {} failed to open; retrying with software",
+                pCodec->name);
+      m_decoderState = STATE_HW_FAILED;
+      return Open(hints, options);
+    }
+#endif
     return false;
   }
 
@@ -480,6 +557,10 @@ void CDVDVideoCodecFFmpeg::Dispose()
   av_frame_free(&m_pFrame);
   av_frame_free(&m_pDecodedFrame);
   av_frame_free(&m_pFilterFrame);
+#if defined(TARGET_HARMONYOS)
+  if (m_pCodecContext && IsOhosAVCodec(m_pCodecContext->codec))
+    av_ohosavcodec_default_free(m_pCodecContext);
+#endif
   avcodec_free_context(&m_pCodecContext);
 
   if (m_pHardware)
@@ -557,7 +638,13 @@ void CDVDVideoCodecFFmpeg::UpdateName()
   if(m_pHardware)
     m_name += "-" + m_pHardware->Name();
 
-  m_processInfo.SetVideoDecoderName(m_name, m_pHardware ? true : false);
+  bool isHardware = m_pHardware != nullptr;
+#if defined(TARGET_HARMONYOS)
+  // OHOSAVCodec is a complete FFmpeg decoder wrapper rather than an IHardwareDecoder,
+  // so it must be identified separately for PlayerProcessInfo and the debug overlay.
+  isHardware |= IsOhosAVCodec(m_pCodecContext->codec);
+#endif
+  m_processInfo.SetVideoDecoderName(m_name, isHardware);
 
   CLog::Log(LOGDEBUG, "CDVDVideoCodecFFmpeg - Updated codec: {}", m_name);
 }
@@ -814,6 +901,18 @@ CDVDVideoCodec::VCReturn CDVDVideoCodecFFmpeg::GetPicture(VideoPicture* pVideoPi
     m_started = true;
     m_iLastKeyframe = m_pCodecContext->has_b_frames + 2;
   }
+#if defined(TARGET_HARMONYOS)
+  // The OHOSAVCodec wrapper does not propagate key-frame/picture-type flags from
+  // OH_VideoDecoder. A frame returned by the platform decoder is nevertheless
+  // displayable, so do not leave Kodi waiting forever for a KEY flag.
+  else if (IsOhosAVCodec(m_pCodecContext->codec) && !m_started)
+  {
+    CLog::Log(LOGDEBUG,
+              "CDVDVideoCodecFFmpeg: accepting first OHOSAVCodec frame without key-frame flag");
+    m_started = true;
+    m_iLastKeyframe = m_pCodecContext->has_b_frames + 2;
+  }
+#endif
   if (m_pDecodedFrame->flags & AV_FRAME_FLAG_INTERLACED)
     m_interlaced = true;
   else
@@ -867,6 +966,14 @@ CDVDVideoCodec::VCReturn CDVDVideoCodecFFmpeg::GetPicture(VideoPicture* pVideoPi
   // process filters for sw decoding
   else
   {
+#if defined(TARGET_HARMONYOS)
+    if (m_pDecodedFrame->format == AV_PIX_FMT_OHOSCODEC)
+    {
+      av_frame_unref(m_pFrame);
+      av_frame_move_ref(m_pFrame, m_pDecodedFrame);
+      return SetPictureParams(pVideoPicture) ? VC_PICTURE : VC_ERROR;
+    }
+#endif
     SetFilters();
 
     bool need_scale = std::ranges::find(m_formats, m_pCodecContext->pix_fmt) == m_formats.end();
@@ -921,7 +1028,12 @@ bool CDVDVideoCodecFFmpeg::SetPictureParams(VideoPicture* pVideoPicture)
   if (!GetPictureCommon(pVideoPicture))
     return false;
 
-  pVideoPicture->iFlags |= m_pFrame->data[0] ? 0 : DVP_FLAG_DROPPED;
+  const bool hasFrameData = m_pFrame->data[0]
+#if defined(TARGET_HARMONYOS)
+                            || (m_pFrame->format == AV_PIX_FMT_OHOSCODEC && m_pFrame->data[3])
+#endif
+      ;
+  pVideoPicture->iFlags |= hasFrameData ? 0 : DVP_FLAG_DROPPED;
 
   if (pVideoPicture->videoBuffer)
     pVideoPicture->videoBuffer->Release();
@@ -1468,4 +1580,3 @@ IHardwareDecoder* CDVDVideoCodecFFmpeg::GetHWAccel()
 {
   return m_pHardware;
 }
-
